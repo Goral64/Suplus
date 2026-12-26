@@ -1,8 +1,10 @@
 package io.github.lector81.suplus
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -12,14 +14,17 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.ui.Actions
 import io.github.lector81.suplus.ui.PanelScreen
 import io.github.lector81.suplus.ui.UiState
@@ -45,6 +50,7 @@ class MainActivity : ComponentActivity() {
             val connecting by panel.connecting.collectAsState()
             val setupError by panel.setupError.collectAsState()
             val wake by panel.wake.collectAsState()
+            val voice by panel.voiceState.collectAsState()
             var now by androidx.compose.runtime.remember { mutableStateOf(LocalDateTime.now()) }
 
             LaunchedEffect(Unit) {
@@ -72,6 +78,7 @@ class MainActivity : ComponentActivity() {
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
+                    voice = voice,
                     canAutostart = SystemSettings.canDrawOverlays(this),
                 ),
                 actions,
@@ -79,7 +86,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) panel.listen() else panel.say("Bez zgody na mikrofon sterowanie głosem nie działa. Zgodę włączysz w ustawieniach Androida.")
+    }
+
     private val actions = object : Actions {
+        override fun listen() {
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) panel.listen()
+            else askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        override fun closeVoice() = panel.closeVoice()
+        override fun runVoice(commands: List<VoiceCommand>) = panel.runVoice(commands)
         override fun send(op: io.github.lector81.suplus.core.Op, id: Int, param: Int) = panel.send(op, id, param)
         override fun change(f: (Settings) -> Settings) = panel.store.update(f)
         override fun connect(email: String, server: String, password: String) = panel.connect(email, server, password)

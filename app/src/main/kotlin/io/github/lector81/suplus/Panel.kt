@@ -17,6 +17,9 @@ import io.github.lector81.suplus.core.OpenWarn
 import io.github.lector81.suplus.core.SuplaChannel
 import io.github.lector81.suplus.core.SuplaClient
 import io.github.lector81.suplus.core.TlsConnector
+import io.github.lector81.suplus.core.VoiceCommand
+import io.github.lector81.suplus.core.VoiceParser
+import io.github.lector81.suplus.core.VoiceReply
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.cleanHost
 import io.github.lector81.suplus.core.inQuiet
@@ -81,6 +84,42 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** Rosnie, gdy ekran ma sie rozjasnic bez dotyku (ostrzezenie). */
     val wake = MutableStateFlow(0)
 
+    // ---- sterowanie glosem ----
+    private val voiceStateFlow = MutableStateFlow<VoiceState>(VoiceState.Off)
+    val voiceState: StateFlow<VoiceState> get() = voiceStateFlow
+    private val voice = Voice(
+        app,
+        onPartial = { voiceStateFlow.value = VoiceState.Listening(it); wake.value++ },
+        onText = ::heard,
+        onError = { voiceStateFlow.value = VoiceState.Reply("", VoiceReply.Unknown(it)); wake.value++ },
+    )
+
+    fun listen() {
+        voiceStateFlow.value = VoiceState.Listening()
+        voice.start()
+    }
+
+    fun closeVoice() {
+        voice.stop()
+        voiceStateFlow.value = VoiceState.Off
+    }
+
+    fun runVoice(commands: List<VoiceCommand>) {
+        closeVoice()
+        commands.forEach { send(it.op, it.id, it.param) }
+    }
+
+    /** Pierwszy zrozumialy wariant. Z dalszych wariantow, mniej pewnych, nic nie wykonuje sie bez potwierdzenia. */
+    private fun heard(texts: List<String>) {
+        wake.value++
+        val parser = VoiceParser(channels.value, settings.value.hidden)
+        val replies = texts.map { it to parser.parse(it) }
+        val best = replies.indexOfFirst { it.second !is VoiceReply.Unknown }.coerceAtLeast(0)
+        val (text, reply) = replies[best]
+        if (reply is VoiceReply.Run && best == 0) return runVoice(reply.commands)
+        voiceStateFlow.value = VoiceState.Reply(text, if (reply is VoiceReply.Run) VoiceReply.Confirm("Wykonać: „$text”?", reply.commands) else reply)
+    }
+
     private val client = SuplaClient(
         connector = TlsConnector(store),
         identity = {
@@ -125,6 +164,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     /** Po minucie w tle aplikacja rozlacza sie, zeby nie zuzywac baterii. */
     fun hide() {
+        closeVoice()
         stopping?.cancel()
         stopping = scope.launch {
             delay(60_000)

@@ -50,12 +50,14 @@ import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.R
 import io.github.lector81.suplus.Settings
 import io.github.lector81.suplus.UpdateState
+import io.github.lector81.suplus.VoiceState
 import io.github.lector81.suplus.Warning
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.Tab
+import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.core.channelsFor
 import io.github.lector81.suplus.core.fmt
 import io.github.lector81.suplus.core.visibleTabs
@@ -75,6 +77,7 @@ data class UiState(
     val lastTouch: Long = 0,
     val blackout: Boolean = false,
     val version: String = "",
+    val voice: VoiceState = VoiceState.Off,
     val canAutostart: Boolean = false,
 )
 
@@ -87,6 +90,9 @@ interface Actions {
     fun say(text: String)
     fun muteWarning()
     fun testSound()
+    fun listen()
+    fun closeVoice()
+    fun runVoice(commands: List<VoiceCommand>)
     fun checkUpdate()
     fun installUpdate()
     fun allowAutostart()
@@ -127,7 +133,17 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 else Row(Modifier.fillMaxSize()) {
                     SideBar(tab, tabs) { tab = it }
                     Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
-                        Header(ui, { tab = Tab.PANEL }) { actions.say("Sterowanie głosem pojawi się w jednej z kolejnych wersji.") }
+                        Header(ui, { tab = Tab.PANEL }) {
+                            if (ui.settings.voiceInfo) actions.listen()
+                            else question = Question(
+                                "Sterowanie głosem",
+                                "Suplus słucha tylko po dotknięciu mikrofonu. Mowę zamienia na tekst usługa rozpoznawania z tabletu, zwykle Google, która może wysłać nagranie na swoje serwery.",
+                                "Dalej",
+                            ) {
+                                actions.change { it.copy(voiceInfo = true) }
+                                actions.listen()
+                            }
+                        }
                         Spacer(Modifier.height(18.dp))
                         key(tab) {
                             if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage) { question = it }
@@ -148,6 +164,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                     }
                 }
                 Toast(ui.message)
+                if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
             }
@@ -211,7 +228,7 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
             Box(Modifier.size(10.dp).background(color, CircleShape))
             Txt(text, T.s16, C.Mut, lines = 1)
         }
-        Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
+        if (ui.settings.voice) Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
     }
 }
 
@@ -237,7 +254,7 @@ private fun Toast(message: Pair<Int, String>) {
 }
 
 @Composable
-private fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
         contentAlignment = Alignment.Center,

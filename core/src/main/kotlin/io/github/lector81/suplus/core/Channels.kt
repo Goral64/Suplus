@@ -243,14 +243,17 @@ fun setpoint(c: SuplaChannel): Setpoint {
     return Setpoint(if (cool) cs else hs, cool, dual, lo, if (dual) tenth(c.s16(4)) else lo)
 }
 
+/** Dozwolona temperatura zadana w dziesiatych stopnia. */
+fun setpointRange(func: Int): IntRange = when (func) {
+    426 -> 50..800                                           // ciepla woda uzytkowa
+    425 -> 0..500                                            // termostat roznicowy: roznica temperatur
+    else -> 50..350
+}
+
 /** Temperatura zadana po nacisnieciu - lub +. Nigdy nie przeskakuje w strone przeciwna do nacisnietego przycisku. */
 fun stepSetpoint(func: Int, current: Int, delta: Int): Int {
-    val (min, max) = when (func) {
-        426 -> 50 to 800                                     // ciepla woda uzytkowa
-        425 -> 0 to 500                                      // termostat roznicowy: roznica temperatur
-        else -> 50 to 350
-    }
-    return (current + delta).coerceIn(minOf(min, current), maxOf(max, current))
+    val r = setpointRange(func)
+    return (current + delta).coerceIn(minOf(r.first, current), maxOf(r.last, current))
 }
 
 fun hvacMode(c: SuplaChannel): HvacMode =

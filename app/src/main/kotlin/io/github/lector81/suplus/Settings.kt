@@ -41,6 +41,8 @@ data class Settings(
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
 
+    val voice: Boolean = true,                               // przycisk mikrofonu
+    val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
@@ -87,6 +89,8 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("keep", s.keepOn)
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
+            putBoolean("voice", s.voice)
+            putBoolean("vinfo", s.voiceInfo)
             putBoolean("upd", s.checkUpdates)
         }
         state.value = s
@@ -144,6 +148,8 @@ class SettingsStore(context: Context) : PinStore {
             keepOn = prefs.getBoolean("keep", d.keepOn),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
+            voice = prefs.getBoolean("voice", d.voice),
+            voiceInfo = prefs.getBoolean("vinfo", d.voiceInfo),
             checkUpdates = prefs.getBoolean("upd", d.checkUpdates),
         )
     }

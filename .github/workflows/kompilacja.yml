@@ -7,7 +7,7 @@
 name: Kompilacja
 on:
   push:
-    branches: [main]
+    branches: [main, "proba/**"]      # galezie proba/... : same testy, bez wydania
   pull_request:
   workflow_dispatch:
 permissions:
@@ -32,7 +32,7 @@ jobs:
       - name: Testy
         run: ./gradlew --console=plain :core:test :app:testDebugUnitTest
       - name: Zrzuty ekranow w docs/
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() && github.event_name == 'push' }}
         run: |
           git add docs
           git diff --cached --quiet && exit 0

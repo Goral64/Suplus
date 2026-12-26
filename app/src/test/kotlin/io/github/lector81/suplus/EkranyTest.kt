@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -16,6 +17,8 @@ import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.SuplaChannel
 import io.github.lector81.suplus.core.Tab
+import io.github.lector81.suplus.core.VoiceCommand
+import io.github.lector81.suplus.core.VoiceParser
 import io.github.lector81.suplus.core.viewOf
 import io.github.lector81.suplus.ui.Actions
 import io.github.lector81.suplus.ui.Page
@@ -79,6 +82,9 @@ class EkranyTest {
         override fun checkUpdate() = Unit
         override fun installUpdate() = Unit
         override fun allowAutostart() = Unit
+        override fun listen() { sent += "listen" }
+        override fun closeVoice() { sent += "close" }
+        override fun runVoice(commands: List<VoiceCommand>) { commands.forEach { sent += "${it.op} ${it.id} ${it.param}" } }
     }
     private val state = UiState(
         settings = Settings(
@@ -127,6 +133,36 @@ class EkranyTest {
         rule.onAllNodesWithText("Otwórz").onFirst().performTouchInput { longClick() }
         rule.onNodeWithText("Tak").performClick()
         assertEquals(listOf("HOLD 1 0"), sent)
+    }
+
+    @Test fun glosSlucha() { show(state.copy(voice = VoiceState.Listening())); shot("glos-slucha") }
+
+    @Test
+    fun glosPotwierdzenieBramy() {
+        val text = "otwórz bramę wjazdową"
+        show(state.copy(voice = VoiceState.Reply(text, VoiceParser(views).parse(text))))
+        shot("glos-brama")
+        assertEquals(emptyList<String>(), sent)
+        rule.onNodeWithText("Tak").performClick()
+        assertEquals(listOf("A 1 0"), sent)
+    }
+
+    @Test
+    fun glosWybor() {
+        val text = "podnieś roletę"
+        show(state.copy(voice = VoiceState.Reply(text, VoiceParser(views).parse(text))))
+        shot("glos-wybor")
+        rule.onAllNodesWithText("Kuchnia").onLast().performClick()
+        assertEquals(listOf("A 6 0"), sent)
+    }
+
+    @Test
+    fun mikrofonNajpierwInformuje() {
+        show()
+        rule.onNodeWithContentDescription("Mikrofon").performClick()
+        assertEquals(emptyList<String>(), sent)
+        rule.onNodeWithText("Dalej").performClick()
+        assertEquals(listOf("listen"), sent)
     }
 
     @Test

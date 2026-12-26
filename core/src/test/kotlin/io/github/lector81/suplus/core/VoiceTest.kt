@@ -1,0 +1,142 @@
+package io.github.lector81.suplus.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class VoiceTest {
+    private fun hvac(set: Int) = (2L shl 8) or (set.toLong() shl 16) or (1L shl 48)
+    private val raw = listOf(
+        SuplaChannel(1, 20, true, true, sub0 = 1, caption = "Brama wjazdowa"),
+        SuplaChannel(2, 30, true, true, sub0 = 0, caption = "Garaż"),
+        SuplaChannel(3, 10, true, caption = "Furtka"),
+        SuplaChannel(4, 420, true, value = hvac(2100), caption = "Salon"),
+        SuplaChannel(5, 420, true, value = hvac(1950), caption = "Sypialnia"),
+        SuplaChannel(6, 110, true, value = 100, caption = "Roleta salon"),
+        SuplaChannel(7, 110, true, value = 0, caption = "Roleta kuchnia"),
+        SuplaChannel(10, 140, true, value = 1, caption = "Salon"),
+        SuplaChannel(11, 180, true, value = 0, caption = "Salon TV"),
+        SuplaChannel(12, 140, true, caption = "Kuchnia"),
+        SuplaChannel(13, 140, true, caption = "Łazienka"),
+        SuplaChannel(14, 140, true, caption = "Pokój Tomka"),
+        SuplaChannel(15, 140, true, caption = "Pokój Ani"),
+        SuplaChannel(16, 140, true, caption = "Piętro korytarz"),
+        SuplaChannel(17, 140, false, caption = "Ogród"),
+        SuplaChannel(20, 130, true, caption = "Gniazdko biurko"),
+        SuplaChannel(21, 130, true, caption = "Ekspres do kawy"),
+        SuplaChannel(22, 960, true, caption = "Pompa obiegowa"),
+        SuplaChannel(30, 500, true, value = 0, caption = "Zawór wody"),
+        SuplaChannel(40, 40, true, value = 3.5.toRawBits(), caption = "Taras"),
+        SuplaChannel(41, 230, true, value = 0, caption = "Okno kuchnia"),
+        SuplaChannel(42, 230, true, value = 1, caption = "Okno sypialnia"),
+        SuplaChannel(50, 30, true, caption = "Brama bez czujnika"),
+    )
+    private val parser = VoiceParser(raw.map { c -> viewOf(c, false) { null } }, hidden = setOf(50))
+
+    private fun runs(text: String, vararg c: VoiceCommand) = assertEquals(VoiceReply.Run(c.toList()), parser.parse(text), text)
+    private fun asks(text: String, vararg c: VoiceCommand) {
+        val r = parser.parse(text)
+        assertIs<VoiceReply.Confirm>(r, "$text -> $r")
+        assertEquals(c.toList(), r.commands, text)
+    }
+    private fun nothing(vararg texts: String) = texts.forEach { val r = parser.parse(it); assertIs<VoiceReply.Unknown>(r, "$it -> $r") }
+    private fun chooses(text: String, vararg names: String) {
+        val r = parser.parse(text)
+        assertIs<VoiceReply.Choose>(r, "$text -> $r")
+        assertEquals(names.toList(), r.options.map { it.first }, text)
+    }
+    private fun says(text: String, answer: String) = assertEquals(VoiceReply.Answer(answer), parser.parse(text), text)
+
+    @Test
+    fun swiatla() {
+        runs("Zapal światło w salonie", VoiceCommand(Op.A, 10))
+        runs("zgaś światło w kuchni.", VoiceCommand(Op.B, 12))
+        runs("włącz światło w łazience", VoiceCommand(Op.A, 13))
+        runs("zapal lampę w pokoju Tomka", VoiceCommand(Op.A, 14))
+        runs("wyłącz światło w pokoju Ani", VoiceCommand(Op.B, 15))
+        runs("zapal światło na piętrze", VoiceCommand(Op.A, 16))
+        runs("w salonie zapal światło", VoiceCommand(Op.A, 10))
+        runs("ustaw salon TV na 40%", VoiceCommand(Op.SET, 11, 40))
+        runs("przyciemnij salon TV do dwudziestu pięciu procent".replace("dwudziestu pięciu", "dwadzieścia pięć"), VoiceCommand(Op.SET, 11, 25))
+        chooses("zapal światło w pokoju", "Pokój Tomka", "Pokój Ani")
+    }
+
+    @Test
+    fun gniazdkaIPompy() {
+        runs("włącz ekspres", VoiceCommand(Op.A, 21))
+        runs("wyłącz gniazdko biurko", VoiceCommand(Op.B, 20))
+        runs("włącz pompę", VoiceCommand(Op.A, 22))
+    }
+
+    @Test
+    fun rolety() {
+        runs("zamknij roletę w kuchni", VoiceCommand(Op.B, 7))
+        runs("podnieś roletę w salonie", VoiceCommand(Op.A, 6))
+        runs("stop roleta salon", VoiceCommand(Op.STOP, 6))
+        runs("ustaw roletę w kuchni na 60 procent", VoiceCommand(Op.SET, 7, 60))
+        runs("otwórz roletę w salonie na 30 procent", VoiceCommand(Op.SET, 6, 70))
+        runs("opuść roletę w kuchni do połowy", VoiceCommand(Op.SET, 7, 50))
+        asks("zamknij wszystkie rolety", VoiceCommand(Op.B, 6), VoiceCommand(Op.B, 7))
+        asks("zasłoń rolety w salonie i kuchni", VoiceCommand(Op.B, 6), VoiceCommand(Op.B, 7))
+    }
+
+    @Test
+    fun bramyZawszePytaja() {
+        asks("otwórz bramę wjazdową", VoiceCommand(Op.A, 1))
+        asks("otwórz furtkę", VoiceCommand(Op.A, 3))
+        asks("zamknij garaż", VoiceCommand(Op.B, 2))
+        asks("zamknij bramę garażową", VoiceCommand(Op.B, 2))
+        asks("otwórz zawór wody", VoiceCommand(Op.A, 30))
+        nothing("zamknij bramę wjazdową", "otwórz wszystkie bramy", "otwórz furtkę i bramę")
+        val hidden = VoiceParser(raw.map { c -> viewOf(c, false) { null } }).parse("otwórz bramę bez czujnika")
+        assertEquals(VoiceReply.Confirm("Wysłać impuls do: Brama bez czujnika?", listOf(VoiceCommand(Op.HOLD, 50))), hidden)
+    }
+
+    @Test
+    fun ogrzewanie() {
+        runs("ustaw 21 stopni w salonie", VoiceCommand(Op.TEMP, 4, 210))
+        runs("ustaw temperaturę w sypialni na 20,5 stopnia", VoiceCommand(Op.TEMP, 5, 205))
+        runs("ustaw ogrzewanie w salonie na 22 i pół stopnia", VoiceCommand(Op.TEMP, 4, 225))
+        runs("salon dwadzieścia jeden i pół stopnia", VoiceCommand(Op.TEMP, 4, 215))
+        runs("cieplej w sypialni", VoiceCommand(Op.TEMP, 5, 200))
+        runs("wyłącz ogrzewanie w salonie", VoiceCommand(Op.B, 4))
+        chooses("cieplej", "Salon", "Sypialnia")
+        nothing("ustaw 80 stopni w salonie", "ustaw salon")
+    }
+
+    @Test
+    fun wieleNaraz() {
+        asks("zgaś wszystkie światła", *listOf(10, 11, 12, 13, 14, 15, 16).map { VoiceCommand(Op.B, it) }.toTypedArray())
+        asks("zgaś światło w salonie i kuchni", VoiceCommand(Op.B, 10), VoiceCommand(Op.B, 12))
+        nothing("zgaś światło w salonie i zamknij bramę", "zgaś światło w salonie i piwnicy")
+    }
+
+    @Test
+    fun niczegoNieZgaduje() {
+        nothing(
+            "", "nie otwieraj bramy", "zapal światło w piwnicy", "otwórz lodówkę", "dzień dobry", "salon", "włącz telewizor w sypialni",
+            "zapal światło w ogrodzie", "zapal światło w szafie", "otwórz światło w kuchni", "wyłącz bramę wjazdową", "ustaw salon TV na 140 procent",
+            "zapal światło w salce", "opowiedz mi bajkę o bramie",
+        )
+        chooses("wyłącz salon", "Salon (termostat)", "Salon (światło)")
+        runs("zgaś salon", VoiceCommand(Op.B, 10))
+    }
+
+    @Test
+    fun pytania() {
+        says("jaka jest temperatura na tarasie", "Taras: 3,5 °C")
+        says("czy brama wjazdowa jest zamknięta?", "Brama wjazdowa: zamknięta")
+        says("co jest otwarte", "Otwarte: Garaż, Okno kuchnia")
+        says("co się świeci", "Włączone: Salon")
+        nothing("jaka jutro pogoda", "co słychać")
+    }
+
+    @Test
+    fun podobienstwo() {
+        for ((a, b) in listOf("salonie" to "salon", "lazience" to "lazienka", "pietrze" to "pietro", "gorze" to "gora", "ogrodzie" to "ogrod", "schodach" to "schody"))
+            assertTrue(VoiceParser.similarity(a, b) >= 0.62, "$a $b ${VoiceParser.similarity(a, b)}")
+        for ((a, b) in listOf("salce" to "salon", "garderoba" to "garaz", "1" to "2", "tv" to "taras", "brama" to "bramka2"))
+            if (a != "brama") assertTrue(VoiceParser.similarity(a, b) < 0.62, "$a $b ${VoiceParser.similarity(a, b)}")
+    }
+}

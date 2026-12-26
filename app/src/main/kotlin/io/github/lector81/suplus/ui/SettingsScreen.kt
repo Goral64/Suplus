@@ -171,6 +171,10 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         }
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
+    Card("STEROWANIE GŁOSEM") {
+        Switch("Przycisk mikrofonu", s.voice, "Słucha tylko po dotknięciu. Mowę rozpoznaje usługa z tabletu, zwykle Google.") { v -> actions.change { it.copy(voice = v) } }
+        Txt("Przykłady: „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”, „co jest otwarte”.", T.s16, C.Mut)
+    }
     Card("DŹWIĘK") {
         Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
         if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
