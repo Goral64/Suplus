@@ -50,7 +50,7 @@ import io.github.lector81.suplus.core.canInvert
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.funcName
 
-enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), WARNING("Ostrzeżenia"), ACCOUNT("Konto SUPLA") }
+enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), VOICE("Głos"), WARNING("Ostrzeżenia"), ACCOUNT("Konto SUPLA") }
 
 private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
 
@@ -72,6 +72,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, ask: (Question) -
                 Page.STATUS -> StatusPage(ui, actions)
                 Page.DISPLAY -> DisplayPage(ui, actions)
                 Page.WARNING -> WarningPage(ui, actions)
+                Page.VOICE -> VoicePage(ui, actions)
                 Page.ACCOUNT -> AccountPage(ui, actions, ask)
                 Page.CHANNELS -> Unit
             }
@@ -171,6 +172,18 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         }
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
+    Card("DŹWIĘK") {
+        Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
+        if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
+            actions.change { it.copy(volume = v) }
+            actions.testSound()
+        }
+    }
+}
+
+@Composable
+private fun VoicePage(ui: UiState, actions: Actions) {
+    val s = ui.settings
     Card("STEROWANIE GŁOSEM") {
         val mode = if (!s.voice) 0 else if (!s.wakeWord) 1 else 2
         Line("Uruchamianie") {
@@ -190,14 +203,16 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
             },
             T.s16, C.Mut,
         )
-        Txt("Przykłady: „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”, „co jest otwarte”.", T.s16, C.Mut)
     }
-    Card("DŹWIĘK") {
-        Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
-        if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
-            actions.change { it.copy(volume = v) }
-            actions.testSound()
-        }
+    Card("CO MOŻNA POWIEDZIEĆ") {
+        for (x in listOf(
+            "Światła i gniazdka: „zapal światło w salonie”, „wyłącz ekspres”, „zgaś wszystkie światła”",
+            "Rolety: „zamknij roletę w kuchni”, „ustaw rolety na 40 procent”, „stop roleta salon”",
+            "Ogrzewanie: „ustaw 21 stopni w sypialni”, „cieplej w salonie”",
+            "Bramy: „otwórz bramę wjazdową”, „zamknij garaż”. Zawsze pytają o potwierdzenie na ekranie.",
+            "Pytania: „co jest otwarte”, „jaka jest temperatura w salonie”, „czy brama jest zamknięta”",
+        )) Txt(x, T.s20)
+        Txt("Używaj nazw kanałów z SUPLA. Gdy panel nie jest pewien, pyta albo nic nie robi.", T.s16, C.Mut)
     }
 }
 

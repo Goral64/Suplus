@@ -17,6 +17,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Ekran główny i zakładki** tworzone z rodzajów kanałów: Bramy, Rolety, Klimat, Światło, Włączniki, Czujniki, Inne.
 - **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (suwak, góra / stop / dół, zamknij wszystkie),
   termostaty (co 0,5°), światła, włączniki i zawory.
+- **Sterowanie głosem** po polsku: po dotknięciu mikrofonu albo na hasło „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
 - **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
   Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.
@@ -45,6 +46,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - Hasło konta nie jest zapisywane. Tablet pamięta tylko losowy klucz aplikacji, który możesz w każdej chwili zablokować w SUPLA Cloud.
 - Certyfikat serwera jest sprawdzany. Serwer z własnym certyfikatem jest zapamiętywany przy pierwszym połączeniu, a późniejsza zmiana
   zatrzymuje połączenie do czasu potwierdzenia w **Panel → Konto SUPLA**.
+- Hasło „OK Supla” rozpoznaje sam tablet i ten dźwięk go nie opuszcza. Polecenie, gdy widać „Słucham”, trafia do usługi rozpoznawania mowy tabletu, zwykle Google.
 - Ustawienia nie są chronione hasłem: kto ma dostęp do tabletu, może je zmienić.
 
 ## Różnice względem SupLans
@@ -54,7 +56,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - „Zamknij wszystkie” rolety i otwarcie furtki pytają o potwierdzenie.
 - Zawory pokazują właściwy stan, ciepła woda użytkowa ma zakres 5–80°, a kilka szybkich dotknięć − / + wysyła jedno polecenie.
 - Po minucie w tle aplikacja rozłącza się z SUPLA. Ostrzeżenia działają tylko, gdy Suplus jest na ekranie.
-- Przycisk mikrofonu jest na razie nieaktywny, jak w SupLans.
+- Sterowanie głosem, którego w SupLans jeszcze nie ma.
 
 ## Budowanie
 
@@ -89,5 +91,5 @@ Wpłata jest dobrowolna i niczego nie odblokowuje. Pomaga też zgłoszenie błę
 
 ## Licencja
 
-GPL-2.0 (plik [LICENSE](LICENSE)), jak SupLans i biblioteki SUPLA. Czcionka Montserrat: OFL. Ikony Font Awesome Free: CC BY 4.0 (`licencje/`).
+GPL-2.0 (plik [LICENSE](LICENSE)), jak SupLans i biblioteki SUPLA. Czcionka Montserrat: OFL. Ikony Font Awesome Free: CC BY 4.0. Hasło „OK Supla”: sherpa-onnx i model gigaspeech KWS, Apache-2.0 (`licencje/`).
 Suplus nie jest oficjalnym produktem SUPLA; nazwa SUPLA należy do jej właściciela.

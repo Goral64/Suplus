@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.lector81.suplus.core.Link
@@ -161,8 +160,7 @@ class EkranyTest {
 
     @Test
     fun wyborHasla() {
-        show(state.copy(settings = state.settings.copy(wakeWord = true)), Tab.PANEL, Page.DISPLAY)
-        rule.onNodeWithText("Przykłady:", substring = true).performScrollTo()
+        show(state.copy(settings = state.settings.copy(wakeWord = true)), Tab.PANEL, Page.VOICE)
         shot("panel-glos")
         rule.onNodeWithText("Dotyk i „OK Supla”").performClick()
         assertEquals(listOf("wake"), sent)

@@ -13,6 +13,7 @@ koniec() {
   adb exec-out screencap -p > proba.png
   exit 1
 }
+adb shell settings put global hide_error_dialogs 1            # zawieszony ekran startowy emulatora nie zaslania okien
 adb shell settings put secure immersive_mode_confirmations confirmed   # podpowiedz Androida o pelnym ekranie zaslania okna
 adb install -r "$1" || exit 1
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
