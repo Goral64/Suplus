@@ -15,7 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
       - name: Wersja i opis zmian
         run: |
           V=$(sed -n 's/^val wersja = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)

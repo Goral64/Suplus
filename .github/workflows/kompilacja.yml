@@ -17,7 +17,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
       - name: Testy
         run: ./gradlew --console=plain :core:test :app:testDebugUnitTest
       - name: Zrzuty ekranow w docs/
