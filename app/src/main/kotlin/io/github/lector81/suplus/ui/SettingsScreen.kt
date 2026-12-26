@@ -172,6 +172,14 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         }
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
+    Card("ROLETY") {
+        Line("Wygląd sterowania", if (s.shutterWindow) "Złap dolną krawędź rolety i przesuń. Polecenie idzie po puszczeniu palca." else "Przesuń palcem po pasku albo użyj przycisków.") {
+            for ((window, name) in listOf(false to "Pasek", true to "Okno z roletą")) Btn(
+                { actions.change { it.copy(shutterWindow = window) } }, Modifier.height(48.dp), name, style = T.s16,
+                bg = if (window == s.shutterWindow) C.Acc else C.Btn, fg = if (window == s.shutterWindow) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 18.dp),
+            )
+        }
+    }
     Card("DŹWIĘK") {
         Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
         if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
@@ -187,7 +195,7 @@ private fun VoicePage(ui: UiState, actions: Actions) {
     Card("STEROWANIE GŁOSEM") {
         val mode = if (!s.voice) 0 else if (!s.wakeWord) 1 else 2
         Line("Uruchamianie") {
-            for ((i, name) in listOf("Wyłączone", "Po dotknięciu", "Dotyk i „OK Supla”").withIndex()) Btn(
+            for ((i, name) in listOf("Wyłączone", "Ikona mikrofonu", "Komenda „OK Supla”").withIndex()) Btn(
                 {
                     if (i == 2) actions.enableWakeWord() else actions.change { it.copy(voice = i == 1, wakeWord = false) }
                 },
@@ -196,10 +204,10 @@ private fun VoicePage(ui: UiState, actions: Actions) {
         }
         Txt(
             when (mode) {
-                0 -> "Przycisk mikrofonu jest ukryty."
-                1 -> "Panel słucha tylko po dotknięciu mikrofonu. Mowę rozpoznaje usługa z tabletu, zwykle Google."
-                else -> "Powiedz „OK Supla”, poczekaj na „Słucham” i wydaj polecenie. Hasło (funkcja eksperymentalna) rozpoznaje sam tablet, bez internetu. " +
-                    "Dopiero polecenie po haśle trafia do usługi rozpoznawania mowy, zwykle Google."
+                0 -> "Ikona mikrofonu jest ukryta i panel niczego nie słucha."
+                1 -> "Panel słucha tylko po dotknięciu ikony mikrofonu. Mowę rozpoznaje usługa z tabletu, zwykle Google."
+                else -> "Powiedz „OK Supla”, poczekaj na „Słucham” i wydaj polecenie. Ikona mikrofonu też działa. Komendę (funkcja eksperymentalna) rozpoznaje sam tablet, bez internetu. " +
+                    "Dopiero to, co powiesz po niej, trafia do usługi rozpoznawania mowy, zwykle Google."
             },
             T.s16, C.Mut,
         )
@@ -327,6 +335,7 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions) {
     Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+            BatteryIcon(v.battery, percent = true)
             Txt(funcName(v.func) + (if (v.kind == Kind.READONLY && v.state.isNotEmpty()) " · ${v.state}" else ""), T.s16, C.Mut, lines = 1)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

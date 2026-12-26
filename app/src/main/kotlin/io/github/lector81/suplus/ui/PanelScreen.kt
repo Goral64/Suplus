@@ -158,7 +158,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )
-                                    else Sections(list, tab == Tab.HOME, width, ui.settings.gateConfirm, actions) { question = it }
+                                    else Sections(list, tab == Tab.HOME, width, ui.settings, ui.now, actions) { question = it }
                                 }
                             }
                         }
@@ -210,15 +210,16 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
             Txt("${DAYS[ui.now.dayOfWeek.value - 1]}, ${ui.now.dayOfMonth} ${MONTHS[ui.now.monthValue - 1]}", T.s16, C.Mut, lines = 1)
         }
         val out = ui.channels.firstOrNull { it.id == ui.settings.outdoor }
-        val temp = out?.temp
-        if (temp != null) Row(
+        val old = out?.old
+        val temp = out?.temp ?: old?.temp
+        if (out != null && temp != null) Row(
             Modifier.background(C.Card, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Cloud, null, Modifier.size(30.dp, 24.dp), tint = C.Blue)
+            Icon(Icons.Cloud, null, Modifier.size(30.dp, 24.dp), tint = if (old == null) C.Blue else C.Mut)
             Column {
-                Txt(fmt("%.1f °C", temp), T.s24, lines = 1)
-                Txt("na zewnątrz" + (out.hum?.let { fmt(" · %.0f%%", it) + " wilg." } ?: ""), T.s16, C.Mut, lines = 1)
+                Txt(fmt("%.1f °C", temp), T.s24, if (old == null) C.Fg else C.Mut, lines = 1)
+                Txt(if (old != null) "na zewnątrz · ${seenText(old, ui.now)}" else "na zewnątrz" + (out.hum?.let { fmt(" · %.0f%%", it) + " wilg." } ?: ""), T.s16, C.Mut, lines = 1)
             }
         }
         Spacer(Modifier.weight(1f))

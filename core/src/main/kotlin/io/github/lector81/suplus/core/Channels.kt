@@ -21,6 +21,9 @@ data class SuplaChannel(
     val thermoId: Int = 0,
     /** Kanal przypisany w SUPLA do innego (czujnik bramy, termometr termostatu): ID tamtego. */
     val parentId: Int = 0,
+    val battery: Battery? = null,
+    /** Kanaly pomiarowe i liczniki: jednostka i liczba miejsc po przecinku z SUPLA Cloud. */
+    val units: Units? = null,
 ) {
     fun byte(i: Int): Int = (value ushr (8 * i) and 255).toInt()
     fun s8(i: Int): Int = byte(i).toByte().toInt()
@@ -30,10 +33,21 @@ data class SuplaChannel(
     val double: Double get() = Double.fromBits(value)
 }
 
+/** Bateria czujnika. level = null: urzadzenie zglasza tylko niski stan. */
+data class Battery(val level: Int?, val low: Boolean)
+
+data class Units(val before: String, val after: String, val precision: Int?)
+
+/** Serwer rozroznia kilka stanow. 2 = polaczony, ale niedostepny; 3 = uspiony czujnik bateryjny, ktory nie dal znaku na czas; 4 = trwa aktualizacja. */
+fun isOnline(state: Int): Boolean = state == 1 || state == 4   // tak samo jak w oficjalnej aplikacji
+
 enum class Kind { READONLY, GATE, LOCK, SWITCH, SHUTTER, VALVE, HVAC }
 enum class Gate { UNKNOWN, CLOSED, OPEN, PARTIAL, OFFLINE }
 enum class Tone { GREY, GREEN, RED, ORANGE, YELLOW, CYAN }
 enum class HvacMode { OFF, MANUAL, PROGRAM }
+
+/** Co termostat robi w tej chwili. WAITING = wlaczony, ale temperatura jest osiagnieta. */
+enum class HvacWork { OFFLINE, OFF, WAITING, HEATING, COOLING }
 enum class Event { NONE, ON, OFF, PARTIAL }
 
 /** HOLD = impuls / przelaczenie, A = otworz / wlacz / podnies, B = zamknij / wylacz / opusc, SET = procent, TEMP = dziesiate stopnia */
@@ -90,9 +104,22 @@ fun funcName(func: Int): String = when (func) {
     42 -> "Wilgotność"
     45 -> "Temperatura i wilgotność"
     in OPENING -> "Czujnik otwarcia"
-    310 -> "Licznik energii"
+    310, 315 -> "Licznik energii"
+    320 -> "Licznik gazu"
+    330 -> "Licznik wody"
+    340 -> "Licznik ciepła"
+    520, 530 -> "Pomiar"
     else -> "Kanał"
 }
+
+/** Liczniki impulsow: prad, gaz, woda, cieplo. */
+fun isCounter(func: Int): Boolean = func == 315 || func == 320 || func == 330 || func == 340
+
+/** Kanaly ogolnego przeznaczenia: pomiar i licznik. */
+fun isGeneral(func: Int): Boolean = func == 520 || func == 530
+
+/** Odczyty, ktore warto pokazac takze wtedy, gdy czujnik chwilowo milczy. Nigdy bramy, drzwi ani okna. */
+fun isReading(func: Int): Boolean = isMeasure(func) || isCounter(func) || isGeneral(func)
 
 fun isMeasure(func: Int): Boolean = func == 40 || func == 42 || func == 45
 
@@ -202,6 +229,18 @@ fun stateText(c: SuplaChannel, invert: Boolean): Pair<String, Tone> {
         280 -> if (!size) "" else if (d >= 1000) fmt("%.2f kg", d / 1000) else fmt("%.0f g", d)
         210, 220 -> if (size) fmt("%.2f m", d) else ""
         310 -> fmt("%.2f kWh", (c.value ushr 8 and 0xFFFFFFFFL) / 100.0)
+        315, 320, 330, 340 -> {
+            // liczba bez znaku w tysiecznych; tyle samo miejsc po przecinku co w aplikacji Supla
+            val unit = c.units?.after?.ifEmpty { null } ?: if (c.func == 315) "kWh" else if (c.func == 340) "" else "m³"
+            if (c.value < 0) "" else "${fmt("%.3f", c.value / 1000.0)} $unit".trim()
+        }
+
+        520, 530 -> if (d.isNaN() || d.isInfinite()) "" else {
+            val u = c.units
+            val n = fmt("%.${(u?.precision ?: 2).coerceIn(0, 4)}f", d)
+            (u?.before ?: "") + (if (n.none { it in '1'..'9' }) n.removePrefix("-") else n) + (u?.after ?: "")
+        }
+
         980, 981, 982 -> if (c.byte(0) in 1..101) "${c.byte(0) - 1}%" else ""
         else -> ""
     }
@@ -254,6 +293,14 @@ fun setpointRange(func: Int): IntRange = when (func) {
 fun stepSetpoint(func: Int, current: Int, delta: Int): Int {
     val r = setpointRange(func)
     return (current + delta).coerceIn(minOf(r.first, current), maxOf(r.last, current))
+}
+
+fun hvacWork(c: SuplaChannel): HvacWork = when {
+    !c.online -> HvacWork.OFFLINE
+    !hvacOn(c) -> HvacWork.OFF
+    c.u16(6) and Hvac.HEATING != 0 -> HvacWork.HEATING
+    c.u16(6) and Hvac.COOLING != 0 -> HvacWork.COOLING
+    else -> HvacWork.WAITING
 }
 
 fun hvacMode(c: SuplaChannel): HvacMode =
@@ -345,9 +392,15 @@ data class ChannelView(
     val hum: Double?,
     val set: Setpoint,
     val mode: HvacMode,
+    val work: HvacWork = HvacWork.OFF,
+    val battery: Battery? = null,
+    /** Ostatni znany odczyt, gdy biezacego nie ma. */
+    val old: Old? = null,
 )
 
-fun viewOf(c: SuplaChannel, invert: Boolean, find: (Int) -> SuplaChannel?): ChannelView {
+data class Old(val at: Long, val state: String, val temp: Double?, val hum: Double?)
+
+fun viewOf(c: SuplaChannel, invert: Boolean, reading: Reading? = null, sensorBattery: Battery? = null, find: (Int) -> SuplaChannel?): ChannelView {
     val kind = kindOf(c.func)
     val (text, tone) = stateText(c, invert)
     val measured = if (kind == Kind.HVAC && c.thermoId != 0) find(c.thermoId) ?: c else c
@@ -360,5 +413,19 @@ fun viewOf(c: SuplaChannel, invert: Boolean, find: (Int) -> SuplaChannel?): Chan
         state = text, tone = tone, on = isOn(c), level = level(c),
         temp = temperature(measured), hum = humidity(c),
         set = setpoint(c), mode = if (kind == Kind.HVAC) hvacMode(c) else HvacMode.OFF,
+        work = if (kind == Kind.HVAC) hvacWork(c) else HvacWork.OFF,
+        battery = c.battery ?: measured.battery ?: sensorBattery,
+        old = if (reading == null || hasReading(c)) null else {
+            val o = c.copy(online = true, value = reading.value)
+            Old(reading.at, stateText(o, false).first, temperature(o), humidity(o)).takeIf { it.state.isNotEmpty() }
+        },
     )
+}
+
+/** Wszystkie kanaly gotowe do pokazania. Bateria czujnika przypisanego do bramy lub termostatu jest widoczna na ich kafelkach. */
+fun viewsOf(list: List<SuplaChannel>, inverted: Set<Int>, readings: Map<Int, Reading> = emptyMap()): List<ChannelView> {
+    val byId = list.associateBy { it.id }
+    val sensors = list.filter { it.parentId != 0 && it.battery != null }.groupBy { it.parentId }
+        .mapValues { (_, l) -> l.mapNotNull { it.battery }.minBy { if (it.low) -1 else it.level ?: 100 } }
+    return list.map { c -> viewOf(c, c.id in inverted, readings[c.id], sensors[c.id]) { byId[it] } }
 }

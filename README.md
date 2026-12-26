@@ -15,9 +15,11 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 ## Co potrafi
 
 - **Ekran główny i zakładki** tworzone z rodzajów kanałów: Bramy, Rolety, Klimat, Światło, Włączniki, Czujniki, Inne.
-- **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (suwak, góra / stop / dół, zamknij wszystkie),
-  termostaty (co 0,5°), światła, włączniki i zawory.
-- **Sterowanie głosem** po polsku: po dotknięciu mikrofonu albo na hasło „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
+- **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (pasek albo okno z roletą, którą przesuwasz palcem,
+  góra / stop / dół, zamknij wszystkie), termostaty (co 0,5°, z informacją, czy grzeją, chłodzą, czy czekają), światła, włączniki i zawory.
+- **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
+- **Odczyty:** temperatura, wilgotność, liczniki wody, gazu, prądu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
+- **Bateria** czujników, które podają SUPLI jej poziom.
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
 - **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
   Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.
@@ -27,6 +29,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 <table>
 <tr><td><img src="docs/ekran-klimat.png" alt="Klimat"></td><td><img src="docs/ekran-rolety.png" alt="Rolety"></td></tr>
 <tr><td><img src="docs/ekran-ostrzezenie.png" alt="Ostrzeżenie o otwarciu"></td><td><img src="docs/panel-ekran.png" alt="Ustawienia ekranu"></td></tr>
+<tr><td><img src="docs/ekran-rolety-okna.png" alt="Okna z roletami"></td><td><img src="docs/ekran-czujniki.png" alt="Czujniki"></td></tr>
 </table>
 
 ## Instalacja

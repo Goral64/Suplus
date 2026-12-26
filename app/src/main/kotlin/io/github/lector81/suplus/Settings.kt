@@ -41,7 +41,9 @@ data class Settings(
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
 
-    val voice: Boolean = true,                               // przycisk mikrofonu
+    val shutterWindow: Boolean = false,                      // rolety: false = pasek, true = okno z roleta
+
+    val voice: Boolean = true,                               // ikona mikrofonu
     val wakeWord: Boolean = false,                           // nasluch hasla "OK Supla"
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
@@ -90,6 +92,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("keep", s.keepOn)
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
+            putBoolean("swin", s.shutterWindow)
             putBoolean("voice", s.voice)
             putBoolean("wake", s.wakeWord)
             putBoolean("vinfo", s.voiceInfo)
@@ -105,6 +108,11 @@ class SettingsStore(context: Context) : PinStore {
         prefs.edit { clear() }
         state.value = Settings()
     }
+
+    /** Ostatnie odczyty czujnikow (Readings.save). */
+    var readings: String
+        get() = prefs.getString("odczyty", "") ?: ""
+        set(v) = prefs.edit { putString("odczyty", v) }
 
     override fun get(host: String): String? = prefs.getString("pin:$host", null)
     override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
@@ -150,6 +158,7 @@ class SettingsStore(context: Context) : PinStore {
             keepOn = prefs.getBoolean("keep", d.keepOn),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
+            shutterWindow = prefs.getBoolean("swin", d.shutterWindow),
             voice = prefs.getBoolean("voice", d.voice),
             wakeWord = prefs.getBoolean("wake", d.wakeWord),
             voiceInfo = prefs.getBoolean("vinfo", d.voiceInfo),

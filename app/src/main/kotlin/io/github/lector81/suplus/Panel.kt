@@ -17,6 +17,7 @@ import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.OpenWarn
 import io.github.lector81.suplus.core.SuplaChannel
+import io.github.lector81.suplus.core.Readings
 import io.github.lector81.suplus.core.SuplaClient
 import io.github.lector81.suplus.core.TlsConnector
 import io.github.lector81.suplus.core.VoiceCommand
@@ -26,7 +27,7 @@ import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.cleanHost
 import io.github.lector81.suplus.core.inQuiet
 import io.github.lector81.suplus.core.sinceText
-import io.github.lector81.suplus.core.viewOf
+import io.github.lector81.suplus.core.viewsOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,9 +71,10 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
     val link: StateFlow<LinkStatus> get() = linkState
     private val raw = MutableStateFlow<List<SuplaChannel>>(emptyList())
-    val channels: StateFlow<List<ChannelView>> = combine(raw, settings.map { it.inverted }.distinctUntilChanged()) { list, inv ->
-        val byId = list.associateBy { it.id }
-        list.map { c -> viewOf(c, c.id in inv) { byId[it] } }
+    private val readings = Readings(Readings.load(store.readings))
+    private val known = MutableStateFlow(readings.all)       // ostatnie odczyty dla czujnikow, ktore teraz milcza
+    val channels: StateFlow<List<ChannelView>> = combine(raw, settings.map { it.inverted }.distinctUntilChanged(), known) { list, inv, old ->
+        viewsOf(list, inv, old)
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Komunikat na dole ekranu; numer odroznia dwa takie same komunikaty. */
@@ -176,12 +178,17 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         client.start()
         if (ticker == null) ticker = scope.launch {
             var checked = 0L
+            var saved = SystemClock.elapsedRealtime()
             while (true) {
                 warnTick()
                 val now = SystemClock.elapsedRealtime()
                 if (settings.value.checkUpdates && settings.value.setupDone && (checked == 0L || now - checked > 6 * 3600_000L)) {
                     checked = now
                     if (updater.flow.value !is UpdateState.Available) updater.check(quiet = true)
+                }
+                if (now - saved > 5 * 60_000L) {             // na wypadek naglego braku pradu
+                    saved = now
+                    keepReadings()
                 }
                 delay(1000)
             }
@@ -191,6 +198,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** Po minucie w tle aplikacja rozlacza sie, zeby nie zuzywac baterii. */
     fun hide() {
         closeVoice()
+        keepReadings()
         stopping?.cancel()
         stopping = scope.launch {
             delay(60_000)
@@ -222,7 +230,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
                     setupError.value = "Nie znaleziono serwera dla tego e-maila. Wpisz adres serwera, np. svr5.supla.org."
                     return@launch
                 }
-                if (mail != store.value.email || host != store.value.server) raw.value = emptyList()
+                if (mail != store.value.email || host != store.value.server) forgetChannels()
                 store.password = password
                 store.update { it.copy(email = mail, server = host) }
                 client.reconnect()
@@ -254,7 +262,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     fun erase() {
         store.erase()
-        raw.value = emptyList()
+        forgetChannels()
         client.reconnect()
     }
 
@@ -289,8 +297,33 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     }
 
     // ---- zdarzenia klienta SUPLA (z jego watku) ----
-    override fun onStatus(status: LinkStatus) { linkState.value = status }
-    override fun onChannels(channels: List<SuplaChannel>) { raw.value = channels }
+    override fun onStatus(status: LinkStatus) {
+        if (status.link != Link.OK) synchronized(readings) { readings.lost(System.currentTimeMillis()) }
+        linkState.value = status
+    }
+
+    override fun onChannels(channels: List<SuplaChannel>) {
+        synchronized(readings) {
+            readings.feed(channels, System.currentTimeMillis())
+            known.value = readings.all
+        }
+        raw.value = channels
+    }
+
+    private fun keepReadings() = synchronized(readings) {
+        readings.mark(System.currentTimeMillis())
+        store.readings = readings.save()
+    }
+
+    private fun forgetChannels() {
+        raw.value = emptyList()
+        synchronized(readings) {
+            readings.clear()
+            known.value = emptyMap()
+            store.readings = ""
+        }
+    }
+
     override fun onMessage(text: String) { scope.launch { say(text) } }
     override fun onRegistered() {
         store.password = ""
