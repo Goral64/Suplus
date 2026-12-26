@@ -2,18 +2,21 @@ package io.github.lector81.suplus.core
 
 /** Zakladki i sekcje ekranu, tak jak w ui.cpp z SupLans. */
 enum class Tab(val title: String) {
-    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel")
+    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel")
 }
 
 enum class Section(val title: String) {
-    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), TEMP("TEMPERATURA")
+    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), POWER("WŁĄCZNIKI"), VALVE("ZAWORY"), TEMP("TEMPERATURA")
 }
+
+/** Gniazdka i inne wlaczniki zasilania, pompy, zrodla ciepla. O podziale decyduje funkcja kanalu z SUPLA Cloud, a nie jego ikona. */
+fun isPower(func: Int): Boolean = func == 130 || func == 960 || func == 970
 
 fun tabOf(v: ChannelView): Tab = when (v.kind) {
     Kind.GATE, Kind.LOCK -> Tab.GATES
     Kind.SHUTTER -> Tab.SHUTTERS
     Kind.HVAC -> Tab.CLIMATE
-    Kind.SWITCH -> Tab.LIGHTS
+    Kind.SWITCH -> if (isPower(v.func)) Tab.POWER else Tab.LIGHTS
     Kind.VALVE -> Tab.OTHER
     Kind.READONLY -> if (isMeasure(v.func)) Tab.CLIMATE else Tab.SENSORS
 }
@@ -22,7 +25,8 @@ fun sectionOf(v: ChannelView, home: Boolean): Section = when (v.kind) {
     Kind.GATE, Kind.LOCK -> Section.GATE
     Kind.HVAC -> Section.HVAC
     Kind.SHUTTER -> Section.SHUTTER
-    Kind.SWITCH, Kind.VALVE -> Section.SWITCH
+    Kind.SWITCH -> if (isPower(v.func)) Section.POWER else Section.SWITCH
+    Kind.VALVE -> Section.VALVE
     Kind.READONLY -> if (isMeasure(v.func) && !home) Section.TEMP else Section.SENSOR
 }
 

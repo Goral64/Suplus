@@ -52,6 +52,15 @@ class PanelTest {
     }
 
     @Test
+    fun gniazdkaOsobnoOdSwiatel() {
+        val tabs = mapOf(130 to Tab.POWER, 960 to Tab.POWER, 970 to Tab.POWER, 140 to Tab.LIGHTS, 300 to Tab.LIGHTS, 180 to Tab.LIGHTS, 200 to Tab.LIGHTS, 500 to Tab.OTHER)
+        for ((func, tab) in tabs) assertEquals(tab, tabOf(ch(1, func)), "funkcja $func")
+        assertEquals(Section.POWER, sectionOf(ch(1, 130), true))
+        assertEquals(Section.SWITCH, sectionOf(ch(1, 140), true))
+        assertEquals(Section.VALVE, sectionOf(ch(1, 510), true))
+    }
+
+    @Test
     fun temperaturaZadana() {
         assertEquals(215, stepSetpoint(420, 210, 5))
         assertEquals(350, stepSetpoint(420, 350, 5))

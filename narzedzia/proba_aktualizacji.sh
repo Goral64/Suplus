@@ -4,7 +4,15 @@
 P=io.github.lector81.suplus.debug
 wersja() { adb shell dumpsys package $P | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r'; }
 widac() { adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$P/"; }
-koniec() { echo "::error::$1"; adb logcat -d -s Suplus PackageInstaller PackageInstallerSession ActivityTaskManager AndroidRuntime | tail -60; adb exec-out screencap -p > proba.png; exit 1; }
+koniec() {
+  echo "::error::$1"
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
+  adb shell uiautomator dump /sdcard/o.xml
+  adb exec-out cat /sdcard/o.xml | tr '>' '\n' | grep -oE '(text|package)="[^"]+"' | sort | uniq -c | head -40
+  adb logcat -d -s Suplus:V PackageInstaller:V PackageInstallerSession:V InstallStaging:V ActivityTaskManager:V AndroidRuntime:E | tail -60
+  adb exec-out screencap -p > proba.png
+  exit 1
+}
 adb install -r "$1" || exit 1
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow

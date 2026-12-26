@@ -44,6 +44,7 @@ import io.github.lector81.suplus.core.stepSetpoint
 import kotlinx.coroutines.delay
 
 private const val GAP = 16
+private val SMALL = setOf(Section.SENSOR, Section.SWITCH, Section.POWER, Section.VALVE)
 
 /** Sekcje z kafelkami. Uklad jak w SupLans: bramy i termostaty po pol szerokosci, rolety pol, czujniki i swiatla po cwierc. */
 @Composable
@@ -51,28 +52,30 @@ fun Sections(list: List<ChannelView>, home: Boolean, width: Int, confirm: Boolea
     val groups = list.groupBy { sectionOf(it, home) }
     fun n(s: Section) = groups[s]?.size ?: 0
     val wide = width >= 900
+    val small = Section.entries.count { it in SMALL && n(it) > 0 }       // zwarte listy: czujniki, swiatla, wlaczniki, zawory
     val shares = Section.entries.filter { n(it) > 0 }.map { s ->
         s to when {
             !home -> 1f
             s == Section.GATE || s == Section.HVAC ->
                 if (wide && n(Section.GATE) in 1..2 && n(Section.HVAC) in 1..2) 0.5f else 1f
-            s == Section.SHUTTER -> if (wide && n(Section.SENSOR) + n(Section.SWITCH) > 0) 0.5f else 1f
-            n(Section.SHUTTER) > 0 && wide && n(Section.SENSOR) > 0 && n(Section.SWITCH) > 0 -> 0.25f
-            n(Section.SHUTTER) > 0 && wide -> 0.5f
-            n(Section.SENSOR) > 0 && n(Section.SWITCH) > 0 -> 0.5f
+            s == Section.SHUTTER -> if (wide && small > 0) 0.5f else 1f
+            s in SMALL && wide && small > 1 && n(Section.SHUTTER) > 0 -> 0.25f
+            s in SMALL && small > 1 || wide && n(Section.SHUTTER) > 0 -> 0.5f
             else -> 1f
         }
     }
     val rows = ArrayList<List<Pair<Section, Float>>>()
     var row = ArrayList<Pair<Section, Float>>()
+    fun flush() {
+        val sum = row.sumOf { it.second.toDouble() }.toFloat()
+        rows += row.map { it.first to it.second / sum }                  // niepelny wiersz wypelnia cala szerokosc
+        row = ArrayList()
+    }
     for (p in shares) {
-        if (row.sumOf { it.second.toDouble() } + p.second > 1.001) {
-            rows += row
-            row = ArrayList()
-        }
+        if (row.sumOf { it.second.toDouble() } + p.second > 1.001) flush()
         row += p
     }
-    if (row.isNotEmpty()) rows += row
+    if (row.isNotEmpty()) flush()
 
     Column(verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
         for (r in rows) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
@@ -94,7 +97,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, confirm
             }, Modifier.size(190.dp, 36.dp), "Zamknij wszystkie", style = T.s16)
         }
         val columns = if (s == Section.SHUTTER) (if (inner >= 1000) 2 else 1) else if (inner >= 1000) 3 else if (inner >= 480) 2 else 1
-        val gap = if (s == Section.SENSOR) 0 else if (s == Section.SWITCH || s == Section.SHUTTER) 10 else 12
+        val gap = if (s == Section.SENSOR) 0 else if (s in SMALL || s == Section.SHUTTER) 10 else 12
         Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
             for (chunk in list.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (v in chunk) key(v.id) {
@@ -103,7 +106,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, confirm
                             Section.GATE -> GateTile(v, confirm, actions, ask)
                             Section.HVAC -> HvacTile(v, actions)
                             Section.SHUTTER -> ShutterRow(v, actions)
-                            Section.SWITCH -> SwitchRow(v, actions)
+                            Section.SWITCH, Section.POWER, Section.VALVE -> SwitchRow(v, actions)
                             Section.TEMP -> TempTile(v)
                             Section.SENSOR -> SensorRow(v)
                         }

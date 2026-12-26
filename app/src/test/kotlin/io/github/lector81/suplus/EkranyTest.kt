@@ -59,6 +59,9 @@ class EkranyTest {
         SuplaChannel(16, 180, true, value = 0, caption = "Podjazd"),
         SuplaChannel(17, 45, true, value = humTemp(-2400, 86000), caption = "Taras"),
         SuplaChannel(18, 500, true, value = 1, caption = "Zawór wody"),
+        SuplaChannel(19, 130, true, value = 1, caption = "Gniazdko biurko"),
+        SuplaChannel(20, 130, true, value = 0, caption = "Gniazdko TV"),
+        SuplaChannel(21, 960, true, value = 0, caption = "Pompa obiegowa"),
         SuplaChannel(30, 40, true, value = 21.4.toRawBits(), parentId = 3),
         SuplaChannel(31, 40, true, value = 19.6.toRawBits(), parentId = 4),
     )
@@ -91,6 +94,14 @@ class EkranyTest {
     @Test fun glowny() { show(); shot("ekran-glowny") }
     @Test fun rolety() { show(tab = Tab.SHUTTERS); shot("ekran-rolety") }
     @Test fun klimat() { show(tab = Tab.CLIMATE); shot("ekran-klimat") }
+    @Test fun wlaczniki() {
+        show(tab = Tab.POWER)
+        shot("ekran-wlaczniki")
+        rule.onNodeWithText("Gniazdko TV").performClick()
+        rule.onNodeWithText("Ogród").assertDoesNotExist()
+        assertEquals(listOf("HOLD 20 0"), sent)
+    }
+    @Test fun glownyZWszystkim() { show(state.copy(settings = state.settings.copy(favourites = emptyList()))); shot("ekran-glowny-wszystko") }
     @Test fun inne() { show(tab = Tab.OTHER); rule.onNodeWithText("Zamknięty").assertIsDisplayed() }
     @Test fun ostrzezenie() {
         show(state.copy(warnings = listOf(Warning("Furtka", "od 14 min"), Warning("Okno – kuchnia", "od 1 h 05 min"))))

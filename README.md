@@ -14,7 +14,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 
 ## Co potrafi
 
-- **Ekran główny i zakładki** tworzone z rodzajów kanałów: Bramy, Rolety, Klimat, Światło, Czujniki, Inne.
+- **Ekran główny i zakładki** tworzone z rodzajów kanałów: Bramy, Rolety, Klimat, Światło, Włączniki, Czujniki, Inne.
 - **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (suwak, góra / stop / dół, zamknij wszystkie),
   termostaty (co 0,5°), światła, włączniki i zawory.
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.

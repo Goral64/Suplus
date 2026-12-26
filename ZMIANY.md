@@ -1,6 +1,7 @@
 # Co się zmieniło
 
 ## 0.1.3
+- Gniazdka, pompy i źródła ciepła mają własną zakładkę **Włączniki** i nie mieszają się już ze światłami. Zawory też mają osobną sekcję.
 - Aktualizacja: panel sam znajduje i pobiera nową wersję, ale instaluje się ona tylko za zgodą użytkownika.
 - Po aktualizacji panel sam wraca na ekran, jeśli ma zgodę na wyświetlanie nad innymi aplikacjami.
 

@@ -99,7 +99,7 @@ private val MONTHS = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "
 
 private val ICONS = mapOf(
     Tab.HOME to { Icons.Home }, Tab.GATES to { Icons.Garage }, Tab.SHUTTERS to { Icons.Blind }, Tab.CLIMATE to { Icons.Thermo },
-    Tab.LIGHTS to { Icons.Bulb }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.PANEL to { Icons.Gear },
+    Tab.LIGHTS to { Icons.Bulb }, Tab.POWER to { Icons.Plug }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.PANEL to { Icons.Gear },
 )
 
 @Composable
