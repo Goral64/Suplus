@@ -30,7 +30,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 
 ## Instalacja
 
-1. Na tablecie otwórz [Releases](https://github.com/Lector81/Suplus/releases) i pobierz `Suplus.apk` z najnowszego wydania.
+1. Na tablecie otwórz [Releases](https://github.com/Lector81/Suplus/releases) i pobierz `Suplus.apk` z najnowszego wydania (jeśli go tam nie ma: `Suplus-test.apk`).
 2. Otwórz pobrany plik i zezwól na instalację z tego źródła.
 
 `Suplus-test.apk` to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
