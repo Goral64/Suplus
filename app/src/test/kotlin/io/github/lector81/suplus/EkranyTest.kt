@@ -162,7 +162,7 @@ class EkranyTest {
     @Test
     fun wyborHasla() {
         show(state.copy(settings = state.settings.copy(wakeWord = true)), Tab.PANEL, Page.DISPLAY)
-        rule.onNodeWithText("STEROWANIE GŁOSEM").performScrollTo()
+        rule.onNodeWithText("Przykłady:", substring = true).performScrollTo()
         shot("panel-glos")
         rule.onNodeWithText("Dotyk i „OK Supla”").performClick()
         assertEquals(listOf("wake"), sent)
