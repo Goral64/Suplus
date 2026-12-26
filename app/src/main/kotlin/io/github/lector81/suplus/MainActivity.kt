@@ -125,6 +125,16 @@ class MainActivity : ComponentActivity() {
         panel.show()
     }
 
+    override fun onResume() {
+        super.onResume()
+        panel.front(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        panel.front(false)
+    }
+
     override fun onStop() {
         super.onStop()
         panel.hide()

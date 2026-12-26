@@ -101,13 +101,21 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         onHeard = { wake.value++; listen() },
         onError = { store.update { s -> s.copy(wakeWord = false) }; say(it) },
     )
-    private var shown = false
+    private var front = false
+    val listeningForWakeWord get() = wakeWord.running
+
+    /** Panel jest na wierzchu albo zaslonilo go cos innego, np. rozmowa z domofonu: wtedy od razu oddaje mikrofon. */
+    fun front(on: Boolean) {
+        front = on
+        if (!on && voiceStateFlow.value is VoiceState.Listening) closeVoice()
+        updateWakeWord()
+    }
 
     /** Wlacza nasluch hasla, gdy panel jest na ekranie i mikrofon jest wolny, a w innych chwilach go wylacza. */
     private fun updateWakeWord() {
         val s = settings.value
         val allowed = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (shown && s.voice && s.wakeWord && allowed && voiceStateFlow.value == VoiceState.Off) wakeWord.start() else wakeWord.stop()
+        if (front && s.voice && s.wakeWord && allowed && voiceStateFlow.value == VoiceState.Off) wakeWord.start() else wakeWord.stop()
     }
 
     fun listen() {
@@ -163,8 +171,6 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     // ---- ekran widoczny / niewidoczny ----
     fun show() {
-        shown = true
-        updateWakeWord()
         stopping?.cancel()
         stopping = null
         client.start()
@@ -184,7 +190,6 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     /** Po minucie w tle aplikacja rozlacza sie, zeby nie zuzywac baterii. */
     fun hide() {
-        shown = false
         closeVoice()
         stopping?.cancel()
         stopping = scope.launch {

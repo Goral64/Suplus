@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import android.Manifest
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -60,5 +62,21 @@ class StartTest {
         rule.mainClock.advanceTimeBy(4_000_000)
         rule.waitForIdle()
         assertTrue(brightness < 0)
+    }
+
+    @Test
+    fun mikrofonWolnyPozaEkranem() {
+        val panel = (rule.activity.application as SuplusApp).panel
+        shadowOf(rule.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        rule.runOnUiThread {
+            panel.store.update { it.copy(wakeWord = true) }
+            assertTrue("nasluch na ekranie", panel.listeningForWakeWord)
+            panel.front(false)
+            assertTrue("mikrofon zwolniony", !panel.listeningForWakeWord)
+            panel.front(true)
+            assertTrue("nasluch po powrocie", panel.listeningForWakeWord)
+            panel.store.update { it.copy(wakeWord = false) }
+            assertTrue("wylaczony w ustawieniach", !panel.listeningForWakeWord)
+        }
     }
 }
