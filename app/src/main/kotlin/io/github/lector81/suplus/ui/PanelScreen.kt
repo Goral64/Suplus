@@ -1,0 +1,295 @@
+package io.github.lector81.suplus.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.lector81.suplus.R
+import io.github.lector81.suplus.Settings
+import io.github.lector81.suplus.UpdateState
+import io.github.lector81.suplus.Warning
+import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.Link
+import io.github.lector81.suplus.core.LinkStatus
+import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.Tab
+import io.github.lector81.suplus.core.channelsFor
+import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.visibleTabs
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+
+data class UiState(
+    val settings: Settings,
+    val link: LinkStatus,
+    val channels: List<ChannelView>,
+    val warnings: List<Warning> = emptyList(),
+    val message: Pair<Int, String> = 0 to "",
+    val update: UpdateState = UpdateState.Idle,
+    val connecting: Boolean = false,
+    val setupError: String = "",
+    val now: LocalDateTime,
+    val lastTouch: Long = 0,
+    val blackout: Boolean = false,
+    val version: String = "",
+    val canAutostart: Boolean = false,
+)
+
+interface Actions {
+    fun send(op: Op, id: Int, param: Int = 0)
+    fun change(f: (Settings) -> Settings)
+    fun connect(email: String, server: String, password: String)
+    fun acceptCertificate()
+    fun erase()
+    fun say(text: String)
+    fun muteWarning()
+    fun testSound()
+    fun checkUpdate()
+    fun installUpdate()
+    fun allowAutostart()
+}
+
+/** Pytanie na srodku ekranu. */
+class Question(val title: String, val text: String, val yes: String = "Tak", val action: () -> Unit)
+
+private val DAYS = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
+private val MONTHS = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
+
+private val ICONS = mapOf(
+    Tab.HOME to { Icons.Home }, Tab.GATES to { Icons.Garage }, Tab.SHUTTERS to { Icons.Blind }, Tab.CLIMATE to { Icons.Thermo },
+    Tab.LIGHTS to { Icons.Bulb }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.PANEL to { Icons.Gear },
+)
+
+@Composable
+fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPage: Page = Page.STATUS) {
+    var tab by rememberSaveable { mutableStateOf(startTab) }
+    var question by remember { mutableStateOf<Question?>(null) }
+
+    // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
+    BoxWithConstraints(Modifier.fillMaxSize().background(C.Bg)) {
+        val d = LocalDensity.current
+        val k = (maxWidth.value / 1280f).coerceIn(0.6f, 1.6f)
+        CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f))) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val tabs = remember(ui.channels, ui.settings.hidden) { visibleTabs(ui.channels, ui.settings.hidden) }
+                if (tab !in tabs) tab = Tab.HOME
+                // po minucie bez dotyku wracamy na ekran glowny
+                LaunchedEffect(ui.lastTouch, tab) {
+                    if (tab != Tab.HOME && tab != Tab.PANEL) {
+                        delay(60_000)
+                        tab = Tab.HOME
+                    }
+                }
+                if (!ui.settings.setupDone && ui.link.link != Link.OK) SetupScreen(ui, actions)
+                else Row(Modifier.fillMaxSize()) {
+                    SideBar(tab, tabs) { tab = it }
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+                        Header(ui, { tab = Tab.PANEL }) { actions.say("Sterowanie głosem pojawi się w jednej z kolejnych wersji.") }
+                        Spacer(Modifier.height(18.dp))
+                        key(tab) {
+                            if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage) { question = it }
+                            else BoxWithConstraints(Modifier.fillMaxSize()) {
+                                val width = maxWidth.value.toInt()
+                                val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden) {
+                                    channelsFor(tab, ui.channels, ui.settings.favourites, ui.settings.hidden)
+                                }
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                                    if (list.isEmpty()) Txt(
+                                        if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
+                                        T.s24, C.Mut, Modifier.padding(20.dp),
+                                    )
+                                    else Sections(list, tab == Tab.HOME, width, ui.settings.gateConfirm, actions) { question = it }
+                                }
+                            }
+                        }
+                    }
+                }
+                Toast(ui.message)
+                question?.let { q -> QuestionBox(q) { question = null } }
+                if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
+            }
+            if (ui.blackout) Box(Modifier.fillMaxSize().background(Color.Black))
+        }
+    }
+}
+
+@Composable
+private fun SideBar(tab: Tab, visible: Set<Tab>, onTab: (Tab) -> Unit) {
+    Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp))
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab) { onTab(t) }
+            }
+            TabButton(Tab.PANEL, tab == Tab.PANEL) { onTab(Tab.PANEL) }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF222C33)))
+    }
+}
+
+@Composable
+private fun TabButton(t: Tab, on: Boolean, onClick: () -> Unit) {
+    val c = if (on) C.Fg else C.TabOff
+    Column(
+        Modifier.size(80.dp, 72.dp).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side).clickable(role = Role.Tab, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(ICONS.getValue(t)(), null, Modifier.height(24.dp).widthIn(max = 32.dp), tint = c)
+        Txt(t.title, T.s16, c, lines = 1)
+    }
+}
+
+@Composable
+private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column {
+            Txt("%02d:%02d".format(ui.now.hour, ui.now.minute), T.s60, lines = 1)
+            Txt("${DAYS[ui.now.dayOfWeek.value - 1]}, ${ui.now.dayOfMonth} ${MONTHS[ui.now.monthValue - 1]}", T.s16, C.Mut, lines = 1)
+        }
+        val out = ui.channels.firstOrNull { it.id == ui.settings.outdoor }
+        val temp = out?.temp
+        if (temp != null) Row(
+            Modifier.background(C.Card, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Cloud, null, Modifier.size(30.dp, 24.dp), tint = C.Blue)
+            Column {
+                Txt(fmt("%.1f °C", temp), T.s24, lines = 1)
+                Txt("na zewnątrz" + (out.hum?.let { fmt(" · %.0f%% wilg.", it) } ?: ""), T.s16, C.Mut, lines = 1)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (ui.update is UpdateState.Available || ui.update is UpdateState.Downloading)
+            Btn(onUpdate, Modifier.size(230.dp, 48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
+        val (text, color) = linkText(ui.link)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(10.dp).background(color, CircleShape))
+            Txt(text, T.s16, C.Mut, lines = 1)
+        }
+        Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
+    }
+}
+
+fun linkText(s: LinkStatus): Pair<String, Color> = when (s.link) {
+    Link.NO_CONFIG -> "Brak konfiguracji" to C.Orange
+    Link.CONNECTING -> "Łączenie z SUPLA..." to C.Yellow
+    Link.OK -> "Połączono z SUPLA" to Color(0xFF2ECC71)
+    Link.ERROR -> "Brak połączenia z SUPLA" to C.Red
+}
+
+@Composable
+private fun Toast(message: Pair<Int, String>) {
+    var shown by remember { mutableStateOf("") }
+    LaunchedEffect(message.first) {
+        if (message.first == 0) return@LaunchedEffect
+        shown = message.second
+        delay(3500)
+        shown = ""
+    }
+    if (shown.isNotEmpty()) Box(Modifier.fillMaxSize().padding(start = 96.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
+        Txt(shown, T.s20, modifier = Modifier.widthIn(max = 900.dp).background(Color(0xFF2B3640), RoundedCornerShape(16.dp)).padding(horizontal = 24.dp, vertical = 14.dp))
+    }
+}
+
+@Composable
+private fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+private fun QuestionBox(q: Question, close: () -> Unit) = Shade(close) {
+    Column(
+        Modifier.width(560.dp).background(C.Card, RoundedCornerShape(28.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Txt(q.title, T.s24)
+        Txt(q.text, T.s20, C.Mut)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Btn(close, Modifier.weight(1f).height(64.dp), "Anuluj", style = T.s24)
+            Btn({ close(); q.action() }, Modifier.weight(1f).height(64.dp), q.yes, style = T.s24, bg = C.Acc, fg = C.OnAcc)
+        }
+    }
+}
+
+@Composable
+private fun WarningBox(list: List<Warning>, mute: () -> Unit) = Shade(mute) {
+    Column(
+        Modifier.width(760.dp).background(C.Card, RoundedCornerShape(28.dp)).border(3.dp, C.Orange, RoundedCornerShape(28.dp)).padding(36.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Warning, null, Modifier.size(42.dp), tint = C.Orange)
+        Txt(if (list.size == 1) "Za długo otwarte" else "Za długo otwarte kanały", T.s36)
+        for (w in list.take(3)) Row(
+            Modifier.fillMaxWidth().height(64.dp).background(C.Tile, RoundedCornerShape(16.dp)).padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Txt(w.name, T.s24, modifier = Modifier.weight(1f), lines = 1)
+            Txt(w.since, T.s24, C.Orange, lines = 1)
+        }
+        if (list.size > 3) Txt("i jeszcze ${list.size - 3}", T.s20, C.Mut)
+        Txt("Dotknij ekranu, aby wyciszyć.", T.s20, C.Mut)
+    }
+}
+
+/** Pierwsze uruchomienie: konto SUPLA. */
+@Composable
+private fun SetupScreen(ui: UiState, actions: Actions) {
+    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(640.dp).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp))
+            Txt("Suplus", T.s36)
+            Txt("Zaloguj panel do konta SUPLA. Przed połączeniem włącz w SUPLA Cloud rejestrację aplikacji.", T.s20, C.Mut, align = TextAlign.Center)
+            AccountForm(ui, actions)
+            Txt("wersja ${ui.version}", T.s16, C.Mut)
+        }
+    }
+}

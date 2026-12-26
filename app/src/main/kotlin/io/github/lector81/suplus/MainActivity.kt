@@ -1,0 +1,170 @@
+package io.github.lector81.suplus
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings as SystemSettings
+import android.util.Log
+import android.view.MotionEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import io.github.lector81.suplus.ui.Actions
+import io.github.lector81.suplus.ui.PanelScreen
+import io.github.lector81.suplus.ui.UiState
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+
+class MainActivity : ComponentActivity() {
+    private val panel get() = (application as SuplusApp).panel
+    private var lastTouch by mutableStateOf(SystemClock.elapsedRealtime())
+    private var dimmed by mutableStateOf(false)
+    private var swallow = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContent {
+            val settings by panel.settings.collectAsState()
+            val link by panel.link.collectAsState()
+            val channels by panel.channels.collectAsState()
+            val warnings by panel.warnings.collectAsState()
+            val message by panel.message.collectAsState()
+            val update by panel.updater.flow.collectAsState()
+            val connecting by panel.connecting.collectAsState()
+            val setupError by panel.setupError.collectAsState()
+            val wake by panel.wake.collectAsState()
+            var now by androidx.compose.runtime.remember { mutableStateOf(LocalDateTime.now()) }
+
+            LaunchedEffect(Unit) {
+                while (true) {
+                    now = LocalDateTime.now()
+                    delay(1000L - now.nano / 1_000_000)
+                }
+            }
+            LaunchedEffect(wake) { if (wake > 0) touched() }
+            // przygaszanie: po ustawionym czasie bez dotyku
+            LaunchedEffect(lastTouch, settings.dimSec, settings.setupDone) {
+                dimmed = false
+                if (settings.dimSec > 0 && settings.setupDone) {
+                    delay(maxOf(0, settings.dimSec * 1000L - (SystemClock.elapsedRealtime() - lastTouch)))
+                    dimmed = true
+                }
+            }
+            LaunchedEffect(settings.systemBrightness, settings.brightness, settings.dimLevel, settings.keepOn, dimmed) {
+                applyScreen(settings, dimmed)
+            }
+            LaunchedEffect(settings.fullscreen) { applyBars(settings.fullscreen) }
+
+            PanelScreen(
+                UiState(
+                    settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
+                    connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
+                    blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
+                    canAutostart = SystemSettings.canDrawOverlays(this),
+                ),
+                actions,
+            )
+        }
+    }
+
+    private val actions = object : Actions {
+        override fun send(op: io.github.lector81.suplus.core.Op, id: Int, param: Int) = panel.send(op, id, param)
+        override fun change(f: (Settings) -> Settings) = panel.store.update(f)
+        override fun connect(email: String, server: String, password: String) = panel.connect(email, server, password)
+        override fun acceptCertificate() = panel.acceptCertificate()
+        override fun erase() = panel.erase()
+        override fun say(text: String) = panel.say(text)
+        override fun muteWarning() = panel.mute()
+        override fun testSound() = panel.testSound()
+        override fun checkUpdate() = panel.updater.check()
+        override fun installUpdate() = panel.updater.install()
+        override fun allowAutostart() {
+            // Android pozwala otworzyc aplikacje po starcie tylko z tym uprawnieniem
+            val i = Intent(SystemSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            runCatching { startActivity(i) }.onFailure { panel.say("Włącz w ustawieniach Androida: wyświetlanie nad innymi aplikacjami.") }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        touched()
+        panel.show()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        panel.hide()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyBars(panel.settings.value.fullscreen)
+    }
+
+    private fun touched() {
+        lastTouch = SystemClock.elapsedRealtime()
+    }
+
+    /** Pierwszy dotyk przygaszonego ekranu tylko go rozjasnia - niczego nie naciska. */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swallow = dimmed
+                touched()
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                touched()
+                if (swallow) {
+                    swallow = false
+                    return true
+                }
+            }
+        }
+        return if (swallow) true else super.dispatchTouchEvent(ev)
+    }
+
+    private fun applyScreen(s: Settings, dim: Boolean) {
+        val normal = if (s.systemBrightness) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else s.brightness / 100f
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (!dim) normal else {
+                val now = if (s.systemBrightness) systemBrightness() else normal
+                minOf(s.dimLevel / 100f, now)                 // przygaszenie nigdy nie rozjasnia
+            }
+        }
+        if (s.keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun systemBrightness(): Float =
+        runCatching { SystemSettings.System.getInt(contentResolver, SystemSettings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(1f).coerceIn(0f, 1f)
+
+    private fun applyBars(fullscreen: Boolean) {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.isAppearanceLightStatusBars = false
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (fullscreen) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
+/** Otwiera panel po wlaczeniu tabletu i po aktualizacji (gdy wlaczono to w ustawieniach). */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (!SettingsStore(context).value.autostart) return
+        runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Log.w("Suplus", "autostart", it) }
+    }
+}

@@ -1,0 +1,233 @@
+package io.github.lector81.suplus
+
+import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.util.Log
+import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.Event
+import io.github.lector81.suplus.core.Identity
+import io.github.lector81.suplus.core.Link
+import io.github.lector81.suplus.core.LinkStatus
+import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.OpenWarn
+import io.github.lector81.suplus.core.SuplaChannel
+import io.github.lector81.suplus.core.SuplaClient
+import io.github.lector81.suplus.core.TlsConnector
+import io.github.lector81.suplus.core.canWarn
+import io.github.lector81.suplus.core.cleanHost
+import io.github.lector81.suplus.core.inQuiet
+import io.github.lector81.suplus.core.sinceText
+import io.github.lector81.suplus.core.viewOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalTime
+
+class SuplusApp : Application() {
+    lateinit var panel: Panel
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        panel = Panel(this)
+    }
+}
+
+/** Kanal z ostrzezeniem: nazwa i "od 12 min". */
+data class Warning(val name: String, val since: String)
+
+/** Stan aplikacji poza ekranem: ustawienia, polaczenie z SUPLA, ostrzezenia, aktualizacje. Metody wolac na glownym watku. */
+class Panel(private val app: Application) : SuplaClient.Listener {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val store = SettingsStore(app)
+    val settings get() = store.flow
+    val updater = Updater(app, scope)
+    private val sound = Sound()
+
+    private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
+    val link: StateFlow<LinkStatus> get() = linkState
+    private val raw = MutableStateFlow<List<SuplaChannel>>(emptyList())
+    val channels: StateFlow<List<ChannelView>> = combine(raw, settings.map { it.inverted }.distinctUntilChanged()) { list, inv ->
+        val byId = list.associateBy { it.id }
+        list.map { c -> viewOf(c, c.id in inv) { byId[it] } }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Komunikat na dole ekranu; numer odroznia dwa takie same komunikaty. */
+    private val messageState = MutableStateFlow(0 to "")
+    val message: StateFlow<Pair<Int, String>> get() = messageState
+    private val warningState = MutableStateFlow<List<Warning>>(emptyList())
+    val warnings: StateFlow<List<Warning>> get() = warningState
+    val connecting = MutableStateFlow(false)                 // trwa szukanie serwera
+    val setupError = MutableStateFlow("")
+
+    /** Rosnie, gdy ekran ma sie rozjasnic bez dotyku (ostrzezenie). */
+    val wake = MutableStateFlow(0)
+
+    private val client = SuplaClient(
+        connector = TlsConnector(store),
+        identity = {
+            val s = store.value
+            if (!s.configured) null
+            else Identity(s.server, s.email, store.password, store.guid, store.authKey, "Suplus " + Build.MODEL, "Suplus " + BuildConfig.VERSION_NAME)
+        },
+        inverted = { it in store.value.inverted },
+        listener = this,
+    )
+
+    private var ticker: Job? = null
+    private var stopping: Job? = null
+    private val openWarn = OpenWarn()
+    private var warned = 0
+    private var soundAt = 0L
+
+    init {
+        app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = client.retryNow()
+        })
+    }
+
+    // ---- ekran widoczny / niewidoczny ----
+    fun show() {
+        stopping?.cancel()
+        stopping = null
+        client.start()
+        if (ticker == null) ticker = scope.launch {
+            var checked = 0L
+            while (true) {
+                warnTick()
+                val now = SystemClock.elapsedRealtime()
+                if (settings.value.checkUpdates && settings.value.setupDone && (checked == 0L || now - checked > 6 * 3600_000L)) {
+                    checked = now
+                    if (updater.flow.value !is UpdateState.Available) updater.check(quiet = true)
+                }
+                delay(1000)
+            }
+        }
+    }
+
+    /** Po minucie w tle aplikacja rozlacza sie, zeby nie zuzywac baterii. */
+    fun hide() {
+        stopping?.cancel()
+        stopping = scope.launch {
+            delay(60_000)
+            ticker?.cancel()
+            ticker = null
+            sound.stop()
+            client.stop()
+        }
+    }
+
+    // ---- polecenia ----
+    fun send(op: Op, id: Int, param: Int = 0) = client.send(op, id, param)
+    fun say(text: String) { messageState.value = messageState.value.first + 1 to text }
+    fun testSound() = sound.play(settings.value.warnSound, settings.value.volume)
+
+    fun connect(email: String, server: String, password: String) {
+        if (connecting.value) return
+        val mail = email.trim()
+        setupError.value = ""
+        if (!mail.contains('@')) {
+            setupError.value = "Wpisz e-mail konta SUPLA."
+            return
+        }
+        connecting.value = true
+        scope.launch {
+            try {
+                val host = cleanHost(server).ifEmpty { withContext(Dispatchers.IO) { findServer(mail) } }
+                if (host.isEmpty()) {
+                    setupError.value = "Nie znaleziono serwera dla tego e-maila. Wpisz adres serwera, np. svr5.supla.org."
+                    return@launch
+                }
+                if (mail != store.value.email || host != store.value.server) raw.value = emptyList()
+                store.password = password
+                store.update { it.copy(email = mail, server = host) }
+                client.reconnect()
+            } finally {
+                connecting.value = false
+            }
+        }
+    }
+
+    /** Ten sam sposob co w oficjalnej aplikacji: SUPLA podaje serwer dla konta. */
+    private fun findServer(email: String): String = try {
+        val c = URL("https://autodiscover.supla.org/users/" + Uri.encode(email)).openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 10_000
+        try {
+            cleanHost(JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("server"))
+        } finally {
+            c.disconnect()
+        }
+    } catch (e: Exception) {
+        Log.w("Suplus", "autodiscover", e)
+        ""
+    }
+
+    fun acceptCertificate() {
+        store.forgetCertificate(store.value.server)
+        client.reconnect()
+    }
+
+    fun erase() {
+        store.erase()
+        raw.value = emptyList()
+        client.reconnect()
+    }
+
+    // ---- ostrzezenie o otwarciu: sygnal co minute, az do zamkniecia albo dotkniecia ekranu ----
+    fun mute() {
+        openWarn.mute(SystemClock.elapsedRealtime() / 1000, settings.value.warnMin)
+        sound.stop()
+        warnTick()
+    }
+
+    private fun warnTick() {
+        val s = settings.value
+        val now = SystemClock.elapsedRealtime() / 1000
+        val byId = channels.value.associateBy { it.id }
+        openWarn.feed(s.warn.associateWith { id ->
+            val v = byId[id]
+            if (link.value.link == Link.OK && v != null && canWarn(v.func)) v.event else Event.NONE
+        }, now)
+        val active = openWarn.active(now, s.warnMin)
+        warningState.value = active.mapNotNull { (id, min) -> byId[id]?.let { Warning(it.name, sinceText(min)) } }
+        val more = active.size > warned                      // doszedl kolejny kanal: nie czekaj do nastepnej minuty
+        if (active.isEmpty() && warned > 0) sound.stop()
+        warned = active.size
+        if (active.isEmpty()) return
+        if (more) wake.value++
+        val t = LocalTime.now()
+        if (s.warnQuiet && inQuiet(t.hour * 60 + t.minute, s.warnFrom, s.warnTo)) return
+        if (!more && now - soundAt < 60) return
+        soundAt = now
+        wake.value++
+        if (s.soundOn) sound.play(s.warnSound, s.volume)
+    }
+
+    // ---- zdarzenia klienta SUPLA (z jego watku) ----
+    override fun onStatus(status: LinkStatus) { linkState.value = status }
+    override fun onChannels(channels: List<SuplaChannel>) { raw.value = channels }
+    override fun onMessage(text: String) { scope.launch { say(text) } }
+    override fun onRegistered() {
+        store.password = ""
+        store.update { it.copy(setupDone = true) }
+    }
+}

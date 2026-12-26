@@ -1,0 +1,101 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val wersja = "0.1.0"                                         // przy zmianie dopisz tez sekcje w ZMIANY.md
+
+fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
+android {
+    namespace = "io.github.lector81.suplus"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "io.github.lector81.suplus"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = numer(wersja)
+        versionName = wersja
+        buildConfigField("String", "REPO", "\"Lector81/Suplus\"")
+    }
+
+    signingConfigs {
+        // Klucz wydan przychodzi tylko z sekretow GitHuba (patrz README), nigdy z repozytorium
+        val plik = System.getenv("SUPLUS_KLUCZ_PLIK")
+        if (!plik.isNullOrEmpty()) create("wydanie") {
+            storeFile = file(plik)
+            storePassword = System.getenv("SUPLUS_KLUCZ_HASLO")
+            keyAlias = System.getenv("SUPLUS_KLUCZ_ALIAS")
+            keyPassword = System.getenv("SUPLUS_KLUCZ_HASLO")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("wydanie")
+        }
+        // Wersja do prob: osobna aplikacja "Suplus test", kazda kompilacja daje sie wgrac na poprzednia
+        create("proba") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("debug")
+            resValue("string", "app_name", "Suplus test")
+            matchingFallbacks += "release"
+        }
+        debug { resValue("string", "app_name", "Suplus debug"); applicationIdSuffix = ".debug" }
+        release { resValue("string", "app_name", "Suplus") }
+    }
+
+    signingConfigs.getByName("debug") {
+        // Jawny klucz testowy (haslo "android"), nie sluzy do podpisywania wydan
+        storeFile = rootProject.file("narzedzia/testowy.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        resValues = true
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("roborazzi.test.record", "true")
+                it.maxHeapSize = "2g"
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    testImplementation(platform("androidx.compose:compose-bom:2025.05.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.43.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.43.1")
+}

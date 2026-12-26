@@ -1,0 +1,146 @@
+package io.github.lector81.suplus
+
+import android.content.Context
+import android.util.Base64
+import androidx.core.content.edit
+import io.github.lector81.suplus.core.PinStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.security.SecureRandom
+
+/** Wszystkie ustawienia panelu. Domyslne wartosci sa takie jak w SupLans. */
+data class Settings(
+    // konto SUPLA
+    val server: String = "",
+    val email: String = "",
+    val setupDone: Boolean = false,                          // aplikacja polaczyla sie juz kiedys z SUPLA
+
+    // kanaly
+    val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
+    val hidden: Set<Int> = emptySet(),
+    val inverted: Set<Int> = emptySet(),
+    val outdoor: Int = 0,
+    val gateConfirm: Boolean = true,
+
+    // ostrzezenie o otwarciu
+    val warn: Set<Int> = emptySet(),
+    val warnMin: Int = 10,
+    val warnSound: Int = 1,
+    val warnQuiet: Boolean = false,
+    val warnFrom: Int = 22 * 60,
+    val warnTo: Int = 6 * 60,
+    val soundOn: Boolean = true,
+    val volume: Int = 70,
+
+    // ekran
+    val systemBrightness: Boolean = true,
+    val brightness: Int = 100,
+    val dimSec: Int = 120,                                   // po tylu sekundach bez dotyku ekran przygasa, 0 = nigdy
+    val dimLevel: Int = 10,                                  // 0 = czarny ekran
+    val keepOn: Boolean = true,
+    val fullscreen: Boolean = true,
+    val autostart: Boolean = false,
+
+    val checkUpdates: Boolean = true,
+) {
+    val configured get() = server.isNotEmpty() && email.isNotEmpty()
+}
+
+class SettingsStore(context: Context) : PinStore {
+    private val prefs = context.getSharedPreferences("suplus", Context.MODE_PRIVATE)
+    private val state = MutableStateFlow(load())
+    val flow: StateFlow<Settings> get() = state
+    val value: Settings get() = state.value
+
+    /** Tozsamosc aplikacji w SUPLA: losowana raz. Po jej utracie trzeba aplikacje zarejestrowac od nowa. */
+    val guid: ByteArray get() = key("guid")
+    val authKey: ByteArray get() = key("auth")
+
+    /** Haslo konta jest potrzebne tylko do pierwszej rejestracji; zostaje w pamieci programu, nie jest zapisywane. */
+    @Volatile var password: String = ""
+
+    @Synchronized
+    fun update(change: (Settings) -> Settings) {
+        val s = change(state.value)
+        if (s == state.value) return
+        prefs.edit {
+            putString("server", s.server)
+            putString("email", s.email)
+            putBoolean("setup", s.setupDone)
+            putString("fav", s.favourites.joinToString(","))
+            putString("hid", s.hidden.joinToString(","))
+            putString("inv", s.inverted.joinToString(","))
+            putInt("outd", s.outdoor)
+            putBoolean("gconf", s.gateConfirm)
+            putString("warn", s.warn.joinToString(","))
+            putInt("wmin", s.warnMin)
+            putInt("wsnd", s.warnSound)
+            putBoolean("wq", s.warnQuiet)
+            putInt("wqf", s.warnFrom)
+            putInt("wqt", s.warnTo)
+            putBoolean("snd", s.soundOn)
+            putInt("vol", s.volume)
+            putBoolean("brsys", s.systemBrightness)
+            putInt("bright", s.brightness)
+            putInt("dims", s.dimSec)
+            putInt("diml", s.dimLevel)
+            putBoolean("keep", s.keepOn)
+            putBoolean("full", s.fullscreen)
+            putBoolean("auto", s.autostart)
+            putBoolean("upd", s.checkUpdates)
+        }
+        state.value = s
+    }
+
+    /** Usuwa wszystko lacznie z tozsamoscia w SUPLA. */
+    @Synchronized
+    fun erase() {
+        password = ""
+        prefs.edit { clear() }
+        state.value = Settings()
+    }
+
+    override fun get(host: String): String? = prefs.getString("pin:$host", null)
+    override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
+    fun forgetCertificate(host: String) = prefs.edit { remove("pin:$host") }
+
+    @Synchronized
+    private fun key(name: String): ByteArray {
+        prefs.getString(name, null)?.let { return Base64.decode(it, Base64.NO_WRAP) }
+        val b = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        prefs.edit(commit = true) { putString(name, Base64.encodeToString(b, Base64.NO_WRAP)) }
+        return b
+    }
+
+    private fun ids(name: String) = (prefs.getString(name, "") ?: "").split(',').mapNotNull { it.toIntOrNull() }
+
+    private fun load(): Settings {
+        val d = Settings()
+        return Settings(
+            server = prefs.getString("server", "") ?: "",
+            email = prefs.getString("email", "") ?: "",
+            setupDone = prefs.getBoolean("setup", false),
+            favourites = ids("fav"),
+            hidden = ids("hid").toSet(),
+            inverted = ids("inv").toSet(),
+            outdoor = prefs.getInt("outd", 0),
+            gateConfirm = prefs.getBoolean("gconf", d.gateConfirm),
+            warn = ids("warn").toSet(),
+            warnMin = prefs.getInt("wmin", d.warnMin).coerceIn(1, 120),
+            warnSound = prefs.getInt("wsnd", d.warnSound).coerceIn(0, 2),
+            warnQuiet = prefs.getBoolean("wq", d.warnQuiet),
+            warnFrom = prefs.getInt("wqf", d.warnFrom),
+            warnTo = prefs.getInt("wqt", d.warnTo),
+            soundOn = prefs.getBoolean("snd", d.soundOn),
+            volume = prefs.getInt("vol", d.volume).coerceIn(0, 100),
+            systemBrightness = prefs.getBoolean("brsys", d.systemBrightness),
+            brightness = prefs.getInt("bright", d.brightness).coerceIn(5, 100),
+            dimSec = prefs.getInt("dims", d.dimSec).coerceAtLeast(0),
+            dimLevel = prefs.getInt("diml", d.dimLevel).coerceIn(0, 100),
+            keepOn = prefs.getBoolean("keep", d.keepOn),
+            fullscreen = prefs.getBoolean("full", d.fullscreen),
+            autostart = prefs.getBoolean("auto", d.autostart),
+            checkUpdates = prefs.getBoolean("upd", d.checkUpdates),
+        )
+    }
+}

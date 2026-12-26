@@ -1,0 +1,43 @@
+# Przy kazdej zmianie: testy, zrzuty ekranow i APK do prob ("Suplus test"), do pobrania na stronie uruchomienia w zakladce Actions.
+name: Kompilacja
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  buduj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Testy
+        run: ./gradlew --console=plain :core:test :app:testDebugUnitTest
+      - name: APK
+        run: ./gradlew --console=plain :app:assembleProba
+      - name: Pliki
+        if: always()
+        run: |
+          mkdir -p wynik
+          cp app/build/outputs/apk/proba/*.apk wynik/Suplus-test.apk || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Suplus-test
+          path: wynik/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zrzuty
+          path: |
+            docs/*.png
+            app/build/reports/tests/
+          if-no-files-found: ignore

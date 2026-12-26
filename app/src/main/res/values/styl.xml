@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tlo">#0F1418</color>
+    <color name="akcent">#1FA463</color>
+    <style name="Theme.Suplus" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tlo</item>
+        <item name="android:colorBackground">@color/tlo</item>
+        <item name="android:statusBarColor">@color/tlo</item>
+        <item name="android:navigationBarColor">@color/tlo</item>
+        <item name="android:colorAccent">@color/akcent</item>
+    </style>
+</resources>

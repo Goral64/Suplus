@@ -1,0 +1,43 @@
+# Nowe wydanie: APK podpisany kluczem autora z opisem zmian z ZMIANY.md. Uruchamiane recznie (Actions -> Wydanie -> Run workflow).
+# Wymaga sekretow: SUPLUS_KLUCZ (plik .jks w base64), SUPLUS_KLUCZ_HASLO, SUPLUS_KLUCZ_ALIAS. Jak je przygotowac: README.
+name: Wydanie
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  wydaj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Wersja i opis zmian
+        run: |
+          V=$(sed -n 's/^val wersja = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$V"
+          awk -v v="$V" '$0 == "## " v {f=1; next} /^## / {f=0} f' ZMIANY.md > "$RUNNER_TEMP/opis.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/opis.md" || { echo "::error::Brak sekcji '## $V' w ZMIANY.md"; exit 1; }
+          echo "V=$V" >> "$GITHUB_ENV"
+      - name: Klucz
+        env:
+          KLUCZ: ${{ secrets.SUPLUS_KLUCZ }}
+        run: |
+          test -n "$KLUCZ" || { echo "::error::Dodaj sekrety z kluczem podpisu (README, Wydanie nowej wersji)"; exit 1; }
+          printf '%s' "$KLUCZ" | base64 -d > "$RUNNER_TEMP/klucz.jks"
+          echo "SUPLUS_KLUCZ_PLIK=$RUNNER_TEMP/klucz.jks" >> "$GITHUB_ENV"
+      - name: Testy i APK
+        env:
+          SUPLUS_KLUCZ_HASLO: ${{ secrets.SUPLUS_KLUCZ_HASLO }}
+          SUPLUS_KLUCZ_ALIAS: ${{ secrets.SUPLUS_KLUCZ_ALIAS }}
+        run: |
+          ./gradlew --console=plain :core:test :app:testDebugUnitTest :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Suplus.apk
+      - name: Publikacja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$V" Suplus.apk --title "Suplus $V" --notes-file "$RUNNER_TEMP/opis.md" --target "$GITHUB_SHA"

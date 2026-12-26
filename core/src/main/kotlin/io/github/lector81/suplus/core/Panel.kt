@@ -1,0 +1,87 @@
+package io.github.lector81.suplus.core
+
+/** Zakladki i sekcje ekranu, tak jak w ui.cpp z SupLans. */
+enum class Tab(val title: String) {
+    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel")
+}
+
+enum class Section(val title: String) {
+    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), TEMP("TEMPERATURA")
+}
+
+fun tabOf(v: ChannelView): Tab = when (v.kind) {
+    Kind.GATE, Kind.LOCK -> Tab.GATES
+    Kind.SHUTTER -> Tab.SHUTTERS
+    Kind.HVAC -> Tab.CLIMATE
+    Kind.SWITCH -> Tab.LIGHTS
+    Kind.VALVE -> Tab.OTHER
+    Kind.READONLY -> if (isMeasure(v.func)) Tab.CLIMATE else Tab.SENSORS
+}
+
+fun sectionOf(v: ChannelView, home: Boolean): Section = when (v.kind) {
+    Kind.GATE, Kind.LOCK -> Section.GATE
+    Kind.HVAC -> Section.HVAC
+    Kind.SHUTTER -> Section.SHUTTER
+    Kind.SWITCH, Kind.VALVE -> Section.SWITCH
+    Kind.READONLY -> if (isMeasure(v.func) && !home) Section.TEMP else Section.SENSOR
+}
+
+/** Kanaly zakladki. Dom pokazuje ulubione, a bez wyboru wszystko do sterowania i kilka czujnikow. */
+fun channelsFor(tab: Tab, all: List<ChannelView>, favourites: List<Int>, hidden: Set<Int>): List<ChannelView> {
+    if (tab == Tab.HOME && favourites.isNotEmpty()) {
+        val byId = all.associateBy { it.id }
+        return favourites.filter { it !in hidden }.mapNotNull { byId[it] }
+    }
+    val shown = all.filter { it.func != 0 && !it.child && it.id !in hidden }
+    if (tab != Tab.HOME) return shown.filter { tabOf(it) == tab }
+    val control = shown.filter { it.kind != Kind.READONLY }
+    return control + shown.filter { it.kind == Kind.READONLY }.take(maxOf(0, 32 - control.size))
+}
+
+fun visibleTabs(all: List<ChannelView>, hidden: Set<Int>): Set<Tab> =
+    all.filter { it.func != 0 && !it.child && it.id !in hidden }.mapTo(mutableSetOf(Tab.HOME, Tab.PANEL)) { tabOf(it) }
+
+/** Ostrzezenie o otwarciu: ktore kanaly sa otwarte dluzej niz ustawiony czas. */
+class OpenWarn {
+    private class Slot(var since: Long = 0, var open: Boolean = false, var known: Boolean = false, var muted: Boolean = false)
+
+    private val slots = LinkedHashMap<Int, Slot>()
+
+    /** Podaje biezacy stan wszystkich pilnowanych kanalow. Event.NONE (brak lacznosci) nie ostrzega, ale czas liczy sie dalej. */
+    fun feed(states: Map<Int, Event>, nowSec: Long) {
+        slots.keys.retainAll(states.keys)
+        for ((id, e) in states) {
+            val s = slots.getOrPut(id) { Slot() }
+            s.known = e != Event.NONE
+            if (!s.known) continue
+            val open = e != Event.OFF                        // czesciowo otwarte to tez otwarte
+            if (open && !s.open) s.since = nowSec
+            if (open != s.open) s.muted = false
+            s.open = open
+        }
+    }
+
+    /** Kanaly do ostrzezenia: ID i liczba minut od otwarcia. */
+    fun active(nowSec: Long, limitMin: Int): List<Pair<Int, Long>> =
+        slots.filterValues { it.known && it.open && !it.muted && nowSec - it.since >= limitMin * 60L }.map { (id, s) -> id to (nowSec - s.since) / 60 }
+
+    /** Wycisza to, co teraz ostrzega - do zamkniecia i ponownego otwarcia. */
+    fun mute(nowSec: Long, limitMin: Int) = active(nowSec, limitMin).forEach { slots.getValue(it.first).muted = true }
+}
+
+/** Cisza nocna w minutach od polnocy; moze przechodzic przez polnoc. Rowne godziny = brak ciszy. */
+fun inQuiet(now: Int, from: Int, to: Int): Boolean = if (from <= to) now in from until to else now >= from || now < to
+
+fun sinceText(minutes: Long): String = if (minutes < 60) "od $minutes min" else "od ${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')} min"
+
+/** Dodatnia, gdy a jest nowsza niz b; 1.10.0 > 1.9.0 */
+fun compareVersions(a: String, b: String): Int {
+    fun parts(s: String) = Regex("\\d+").findAll(s).map { it.value.take(9).toInt() }.toList()
+    val x = parts(a)
+    val y = parts(b)
+    for (i in 0 until maxOf(x.size, y.size)) {
+        val d = x.getOrElse(i) { 0 }.compareTo(y.getOrElse(i) { 0 })
+        if (d != 0) return d
+    }
+    return 0
+}

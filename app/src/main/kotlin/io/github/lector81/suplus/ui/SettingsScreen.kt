@@ -1,0 +1,314 @@
+package io.github.lector81.suplus.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.lector81.suplus.UpdateState
+import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.Kind
+import io.github.lector81.suplus.core.Link
+import io.github.lector81.suplus.core.Signals
+import io.github.lector81.suplus.core.SuplaClient
+import io.github.lector81.suplus.core.canInvert
+import io.github.lector81.suplus.core.canWarn
+import io.github.lector81.suplus.core.funcName
+
+enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), WARNING("Ostrzeżenia"), ACCOUNT("Konto SUPLA") }
+
+private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
+
+fun dimText(sec: Int): String = if (sec == 0) "nigdy" else if (sec < 60) "$sec s" else if (sec % 60 == 0) "${sec / 60} min" else "${sec / 60} min ${sec % 60} s"
+
+@Composable
+fun SettingsScreen(ui: UiState, actions: Actions, start: Page, ask: (Question) -> Unit) {
+    var page by rememberSaveable { mutableStateOf(start) }
+    Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (p in Page.entries) Btn(
+                { page = p }, Modifier.height(48.dp), p.title, style = T.s16,
+                bg = if (p == page) C.Acc else C.Card, fg = if (p == page) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 20.dp),
+            )
+        }
+        if (page == Page.CHANNELS) ChannelsPage(ui, actions)
+        else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            when (page) {
+                Page.STATUS -> StatusPage(ui, actions)
+                Page.DISPLAY -> DisplayPage(ui, actions)
+                Page.WARNING -> WarningPage(ui, actions)
+                Page.ACCOUNT -> AccountPage(ui, actions, ask)
+                Page.CHANNELS -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun Card(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Txt(title, T.s16, C.Mut)
+        content()
+    }
+
+@Composable
+private fun Line(title: String, hint: String = "", content: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f)) {
+            Txt(title, T.s20)
+            if (hint.isNotEmpty()) Txt(hint, T.s16, C.Mut)
+        }
+        content()
+    }
+
+@Composable
+private fun Switch(title: String, on: Boolean, hint: String = "", change: (Boolean) -> Unit) = Line(title, hint) { Toggle(on, title, change) }
+
+@Composable
+private fun Stepper(title: String, value: String, hint: String = "", less: () -> Unit, more: () -> Unit) = Line(title, hint) {
+    Btn(less, Modifier.size(48.dp), "−", label = "$title: mniej", style = T.s24, pad = PaddingValues(0.dp))
+    Txt(value, T.s20, modifier = Modifier.width(110.dp), lines = 1, align = TextAlign.Center)
+    Btn(more, Modifier.size(48.dp), "+", label = "$title: więcej", style = T.s24, pad = PaddingValues(0.dp))
+}
+
+@Composable
+private fun Percent(title: String, value: Int, min: Int = 0, hint: String = "", set: (Int) -> Unit) {
+    var drag by remember { mutableStateOf<Int?>(null) }
+    Line(title, hint) {
+        Bar(value, Modifier.width(360.dp), title, onMove = { drag = it }) { set(it.coerceAtLeast(min)) }
+        Txt("${(drag ?: value).coerceAtLeast(min)}%", T.s20, modifier = Modifier.width(80.dp), align = TextAlign.End)
+    }
+}
+
+@Composable
+private fun StatusPage(ui: UiState, actions: Actions) {
+    Card("STAN PANELU") {
+        val detail = if (ui.link.link == Link.OK) "połączono" else ui.link.detail
+        Txt("SUPLA: $detail", T.s20)
+        Txt("Serwer: ${ui.settings.server.ifEmpty { "nie ustawiono" }}", T.s20)
+        Txt("Kanały: ${ui.channels.size}", T.s20)
+        Txt("Wersja: ${ui.version}", T.s20)
+    }
+    Card("AKTUALIZACJA") {
+        val u = ui.update
+        Txt(
+            when (u) {
+                UpdateState.Idle -> if (ui.settings.checkUpdates) "Panel sprawdza nowe wersje co 6 godzin." else "Automatyczne sprawdzanie wyłączone."
+                UpdateState.Checking -> "Sprawdzam..."
+                UpdateState.Current -> "Masz najnowszą wersję."
+                is UpdateState.Available -> "Dostępna jest wersja ${u.version}."
+                is UpdateState.Downloading -> "Pobieram wersję ${u.version}... ${u.percent}%"
+                is UpdateState.Failed -> u.message
+            },
+            T.s20,
+        )
+        val busy = u is UpdateState.Checking || u is UpdateState.Downloading
+        Btn(
+            { if (u is UpdateState.Available) actions.installUpdate() else actions.checkUpdate() }, Modifier.size(260.dp, 60.dp),
+            if (u is UpdateState.Available) "Aktualizuj" else "Sprawdź", style = T.s24, bg = C.Acc, fg = C.OnAcc, enabled = !busy,
+        )
+        Switch("Sprawdzaj nowe wersje samodzielnie", ui.settings.checkUpdates) { v -> actions.change { it.copy(checkUpdates = v) } }
+    }
+}
+
+@Composable
+private fun DisplayPage(ui: UiState, actions: Actions) {
+    val s = ui.settings
+    Card("PRZYGASZANIE") {
+        val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)
+        Stepper(
+            "Przygaś ekran po", dimText(s.dimSec), "Czas bez dotykania. Pierwszy dotyk tylko rozjaśnia ekran.",
+            less = { actions.change { it.copy(dimSec = DIM[(at - 1).coerceAtLeast(0)]) } },
+            more = { actions.change { it.copy(dimSec = DIM[(at + 1).coerceAtMost(DIM.size - 1)]) } },
+        )
+        if (s.dimSec > 0) Percent("Jasność po przygaszeniu", s.dimLevel, hint = "0% = czarny ekran") { v -> actions.change { it.copy(dimLevel = v) } }
+        Switch("Nie wyłączaj ekranu", s.keepOn, "Po wyłączeniu tej opcji ekran gaśnie według ustawień tabletu.") { v -> actions.change { it.copy(keepOn = v) } }
+    }
+    Card("JASNOŚĆ") {
+        Switch("Jasność jak w ustawieniach tabletu", s.systemBrightness) { v -> actions.change { it.copy(systemBrightness = v) } }
+        if (!s.systemBrightness) Percent("Jasność", s.brightness, min = 5) { v -> actions.change { it.copy(brightness = v) } }
+    }
+    Card("PANEL ŚCIENNY") {
+        Switch("Pełny ekran", s.fullscreen, "Ukrywa paski Androida. Wysuniesz je, przeciągając od krawędzi.") { v -> actions.change { it.copy(fullscreen = v) } }
+        Switch("Uruchamiaj po włączeniu tabletu", s.autostart, if (s.autostart && !ui.canAutostart) "Android wymaga jeszcze zgody na wyświetlanie nad innymi aplikacjami." else "") { v ->
+            actions.change { it.copy(autostart = v) }
+            if (v && !ui.canAutostart) actions.allowAutostart()
+        }
+        Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
+    }
+    Card("DŹWIĘK") {
+        Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
+        if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
+            actions.change { it.copy(volume = v) }
+            actions.testSound()
+        }
+    }
+}
+
+@Composable
+private fun WarningPage(ui: UiState, actions: Actions) {
+    val s = ui.settings
+    Card("OSTRZEŻENIE O OTWARCIU") {
+        Txt(
+            if (s.warn.isEmpty()) "Wybierz pilnowane bramy, drzwi i okna na stronie Kanały (przycisk „Ostrzegaj”)." else "Pilnowane kanały: ${s.warn.size}. Zmienisz je na stronie Kanały.",
+            T.s16, C.Mut,
+        )
+        Stepper(
+            "Ostrzegaj po", "${s.warnMin} min",
+            less = { actions.change { it.copy(warnMin = (it.warnMin - if (it.warnMin > 10) 5 else 1).coerceAtLeast(1)) } },
+            more = { actions.change { it.copy(warnMin = (it.warnMin + if (it.warnMin >= 10) 5 else 1).coerceAtMost(120)) } },
+        )
+        Line("Sygnał") {
+            for ((i, name) in Signals.NAMES.withIndex()) Btn(
+                { actions.change { it.copy(warnSound = i) }; actions.testSound() }, Modifier.size(120.dp, 48.dp), name, style = T.s16,
+                bg = if (i == s.warnSound) C.Acc else C.Btn, fg = if (i == s.warnSound) C.OnAcc else C.Fg,
+            )
+        }
+        Switch("Cisza nocna", s.warnQuiet, "W tych godzinach ostrzeżenie jest tylko na ekranie.") { v -> actions.change { it.copy(warnQuiet = v) } }
+        if (s.warnQuiet) {
+            fun hour(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+            fun move(m: Int, d: Int) = (m + d + 1440) % 1440
+            Stepper("Od", hour(s.warnFrom), less = { actions.change { it.copy(warnFrom = move(it.warnFrom, -30)) } }, more = { actions.change { it.copy(warnFrom = move(it.warnFrom, 30)) } })
+            Stepper("Do", hour(s.warnTo), less = { actions.change { it.copy(warnTo = move(it.warnTo, -30)) } }, more = { actions.change { it.copy(warnTo = move(it.warnTo, 30)) } })
+        }
+    }
+}
+
+@Composable
+private fun AccountPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
+    Card("KONTO SUPLA") { AccountForm(ui, actions) }
+    Card("USTAWIENIA") {
+        Line("Usuń wszystkie ustawienia", "Panel zapomni konto i kanały i zarejestruje się w SUPLA jako nowa aplikacja.") {
+            Btn({
+                ask(Question("Usunąć ustawienia?", "Tego nie można cofnąć. Trzeba będzie połączyć panel z kontem SUPLA od nowa.", "Usuń") { actions.erase() })
+            }, Modifier.size(160.dp, 52.dp), "Usuń", fg = C.Red)
+        }
+    }
+}
+
+/** Formularz konta, wspolny dla pierwszego uruchomienia i strony Konto SUPLA. */
+@Composable
+fun AccountForm(ui: UiState, actions: Actions) {
+    var email by rememberSaveable { mutableStateOf(ui.settings.email) }
+    var server by rememberSaveable { mutableStateOf(ui.settings.server) }
+    var password by remember { mutableStateOf("") }
+    val go = { actions.connect(email, server, password) }
+    Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Field("E-mail konta SUPLA", email, KeyboardType.Email) { email = it }
+        Field("Serwer (puste = znajdź automatycznie)", server, KeyboardType.Uri) { server = it }
+        Field("Hasło konta (opcjonalne, nie jest zapisywane)", password, KeyboardType.Password, go) { password = it }
+        val status = when {
+            ui.setupError.isNotEmpty() -> ui.setupError to C.Red
+            ui.connecting -> "Szukam serwera..." to C.Yellow
+            !ui.settings.configured -> null
+            ui.link.link == Link.ERROR -> "SUPLA: ${ui.link.detail}" to C.Orange
+            else -> linkText(ui.link)
+        }
+        if (status != null) Txt(status.first, T.s20, status.second)
+        if (ui.link.code == SuplaClient.CODE_CERTIFICATE) {
+            Txt("Potwierdź tylko wtedy, gdy wiesz, że na serwerze wymieniono certyfikat. Inaczej ktoś może podszywać się pod serwer.", T.s16, C.Mut)
+            Btn(actions::acceptCertificate, Modifier.fillMaxWidth().height(52.dp), "Zaufaj nowemu certyfikatowi", fg = C.Orange)
+        }
+        Btn(go, Modifier.fillMaxWidth().height(60.dp), "Połącz", style = T.s24, bg = C.Acc, fg = C.OnAcc, enabled = !ui.connecting)
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, type: KeyboardType, done: (() -> Unit)? = null, change: (String) -> Unit) = OutlinedTextField(
+    value, change, Modifier.fillMaxWidth(), textStyle = T.s20, singleLine = true, label = { Txt(label, T.s16, C.Mut) },
+    visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
+    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type, imeAction = if (done != null) ImeAction.Go else ImeAction.Next),
+    keyboardActions = KeyboardActions(onGo = { done?.invoke() }),
+    colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = C.Fg, unfocusedTextColor = C.Fg, cursorColor = C.Acc, focusedBorderColor = C.Acc, unfocusedBorderColor = C.Btn,
+    ),
+)
+
+// ---------------- Kanaly ----------------
+@Composable
+private fun ChannelsPage(ui: UiState, actions: Actions) {
+    val s = ui.settings
+    val byId = remember(ui.channels) { ui.channels.associateBy { it.id } }
+    val list = remember(ui.channels) { ui.channels.filter { it.func != 0 && !it.child } }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            Card("EKRAN GŁÓWNY") {
+                if (s.favourites.isEmpty()) Txt("Panel sam wybiera kanały. Aby ustawić własną kolejność, zaznacz niżej „Ekran główny” przy wybranych kanałach.", T.s16, C.Mut)
+                for ((i, id) in s.favourites.withIndex()) Line(byId[id]?.name ?: "Kanał $id (niewidoczny)") {
+                    fun swap(d: Int) = actions.change { c ->
+                        c.copy(favourites = c.favourites.toMutableList().apply { if (i + d in indices && i in indices) add(i + d, removeAt(i)) })
+                    }
+                    Btn({ swap(-1) }, Modifier.size(48.dp), icon = Icons.Up, label = "wyżej", enabled = i > 0)
+                    Btn({ swap(1) }, Modifier.size(48.dp), icon = Icons.Down, label = "niżej", enabled = i < s.favourites.size - 1)
+                    Btn({ actions.change { it.copy(favourites = it.favourites - id) } }, Modifier.height(48.dp), "Usuń", style = T.s16)
+                }
+            }
+        }
+        items(list, key = { it.id }) { v -> ChannelOptions(v, ui, actions) }
+        if (list.isEmpty()) item { Txt("Kanały pojawią się po połączeniu z SUPLA.", T.s20, C.Mut, Modifier.padding(20.dp)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions) {
+    val s = ui.settings
+    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+            Txt(funcName(v.func) + (if (v.kind == Kind.READONLY && v.state.isNotEmpty()) " · ${v.state}" else ""), T.s16, C.Mut, lines = 1)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            fun flip(set: Set<Int>) = if (v.id in set) set - v.id else set + v.id
+            Option("Ekran główny", v.id in s.favourites) {
+                actions.change { it.copy(favourites = if (v.id in it.favourites) it.favourites - v.id else it.favourites + v.id) }
+            }
+            Option("Ukryj", v.id in s.hidden) { actions.change { it.copy(hidden = flip(it.hidden)) } }
+            if (canWarn(v.func)) Option("Ostrzegaj", v.id in s.warn) { actions.change { it.copy(warn = flip(it.warn)) } }
+            if (canInvert(v.func)) Option("Odwróć czujnik", v.id in s.inverted) { actions.change { it.copy(inverted = flip(it.inverted)) } }
+            if (v.func == 40 || v.func == 45) Option("Termometr zewnętrzny", v.id == s.outdoor) {
+                actions.change { it.copy(outdoor = if (it.outdoor == v.id) 0 else v.id) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Option(text: String, on: Boolean, onClick: () -> Unit) = Btn(
+    onClick, Modifier.height(44.dp), text, style = T.s16, bg = if (on) C.Acc else C.Btn, fg = if (on) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 16.dp),
+)
