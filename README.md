@@ -84,7 +84,7 @@ Baner odświeża `python3 narzedzia/baner.py`: wstawia aktualny zrzut ekranu gł
 
 Suplus jest darmowy i rozwijam go po godzinach. Jeśli Ci się przydaje, możesz postawić mi kawę:
 
-- [buycoffee.to/lector](https://buycoffee.to/lector)
+- [BuyCoffee](https://buycoffee.to/lector)
 - [PayPal](https://www.paypal.com/paypalme/Lector)
 
 Wpłata jest dobrowolna i niczego nie odblokowuje. Pomaga też zgłoszenie błędu albo gwiazdka na GitHubie. Dziękuję!
