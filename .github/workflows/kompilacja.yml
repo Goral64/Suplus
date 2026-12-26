@@ -45,6 +45,11 @@ jobs:
           ./gradlew --console=plain :app:assembleProba
           mkdir -p wynik
           cp app/build/outputs/apk/proba/*.apk wynik/Suplus-test.apk
+      - name: Podpis w starym i nowym formacie
+        run: |
+          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$S/apksigner" verify --verbose --min-sdk-version 21 wynik/Suplus-test.apk | tee podpis.txt
+          grep -q 'v1 scheme (JAR signing): true' podpis.txt && grep -q 'v2 scheme (APK Signature Scheme v2): true' podpis.txt
       - name: Pliki do proby aktualizacji
         run: |
           mkdir -p proba

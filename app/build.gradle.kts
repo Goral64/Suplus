@@ -32,6 +32,8 @@ android {
                 storePassword = System.getenv("KLUCZ_HASLO")
                 keyAlias = System.getenv("KLUCZ_ALIAS")
                 keyPassword = System.getenv("KLUCZ_HASLO")
+                enableV1Signing = true                       // stary format podpisu: bez niego zawiesza sie instalator paneli Dahua
+                enableV2Signing = true
             }
         }
     }
@@ -63,6 +65,8 @@ android {
         storePassword = "android"
         keyAlias = "androiddebugkey"
         keyPassword = "android"
+        enableV1Signing = true
+        enableV2Signing = true
     }
 
     defaultConfig.ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
