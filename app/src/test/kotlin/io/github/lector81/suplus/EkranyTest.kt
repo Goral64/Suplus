@@ -130,11 +130,11 @@ class EkranyTest {
     @Test
     fun termostatWysylaRaz() {
         show()
-        rule.mainClock.autoAdvance = false
-        repeat(2) {
-            rule.onAllNodesWithText("+").onFirst().performClick()
-            rule.mainClock.advanceTimeBy(100)
-        }
+        rule.onAllNodesWithText("+").onFirst().performClick()
+        rule.onNodeWithText("22,5°").assertIsDisplayed()
+        rule.onAllNodesWithText("+").onFirst().performClick()
+        rule.onNodeWithText("23,0°").assertIsDisplayed()
+        assertEquals(emptyList<String>(), sent)
         rule.mainClock.advanceTimeBy(1000)
         assertEquals(listOf("TEMP 3 230"), sent)
     }
