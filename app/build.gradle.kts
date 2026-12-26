@@ -40,7 +40,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard.pro")
             signingConfig = signingConfigs.findByName("staly")
         }
         // Wersja do prob: osobna aplikacja "Suplus test", kazda kompilacja daje sie wgrac na poprzednia
@@ -64,6 +64,9 @@ android {
         keyAlias = "androiddebugkey"
         keyPassword = "android"
     }
+
+    defaultConfig.ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    packaging.jniLibs.useLegacyPackaging = true               // biblioteki spakowane: APK mniejszy o polowe
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -89,6 +92,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation("k2-fsa:sherpa-onnx-static-link-onnxruntime:1.12.40@aar")
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

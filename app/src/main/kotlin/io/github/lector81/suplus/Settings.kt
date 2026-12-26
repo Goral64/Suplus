@@ -42,6 +42,7 @@ data class Settings(
     val autostart: Boolean = false,
 
     val voice: Boolean = true,                               // przycisk mikrofonu
+    val wakeWord: Boolean = false,                           // nasluch hasla "OK Supla"
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
@@ -90,6 +91,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
             putBoolean("voice", s.voice)
+            putBoolean("wake", s.wakeWord)
             putBoolean("vinfo", s.voiceInfo)
             putBoolean("upd", s.checkUpdates)
         }
@@ -149,6 +151,7 @@ class SettingsStore(context: Context) : PinStore {
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
             voice = prefs.getBoolean("voice", d.voice),
+            wakeWord = prefs.getBoolean("wake", d.wakeWord),
             voiceInfo = prefs.getBoolean("vinfo", d.voiceInfo),
             checkUpdates = prefs.getBoolean("upd", d.checkUpdates),
         )

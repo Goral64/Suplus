@@ -1,6 +1,8 @@
 package io.github.lector81.suplus
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -94,7 +96,22 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         onError = { voiceStateFlow.value = VoiceState.Reply("", VoiceReply.Unknown(it)); wake.value++ },
     )
 
+    private val wakeWord = WakeWord(
+        app.assets,
+        onHeard = { wake.value++; listen() },
+        onError = { store.update { s -> s.copy(wakeWord = false) }; say(it) },
+    )
+    private var shown = false
+
+    /** Wlacza nasluch hasla, gdy panel jest na ekranie i mikrofon jest wolny, a w innych chwilach go wylacza. */
+    private fun updateWakeWord() {
+        val s = settings.value
+        val allowed = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (shown && s.voice && s.wakeWord && allowed && voiceStateFlow.value == VoiceState.Off) wakeWord.start() else wakeWord.stop()
+    }
+
     fun listen() {
+        wakeWord.stop()
         voiceStateFlow.value = VoiceState.Listening()
         voice.start()
     }
@@ -141,10 +158,13 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = client.retryNow()
         })
+        scope.launch { combine(settings.map { it.voice && it.wakeWord }.distinctUntilChanged(), voiceState.map { it == VoiceState.Off }.distinctUntilChanged()) { _, _ -> }.collect { updateWakeWord() } }
     }
 
     // ---- ekran widoczny / niewidoczny ----
     fun show() {
+        shown = true
+        updateWakeWord()
         stopping?.cancel()
         stopping = null
         client.start()
@@ -164,6 +184,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     /** Po minucie w tle aplikacja rozlacza sie, zeby nie zuzywac baterii. */
     fun hide() {
+        shown = false
         closeVoice()
         stopping?.cancel()
         stopping = scope.launch {

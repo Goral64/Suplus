@@ -172,7 +172,24 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
     Card("STEROWANIE GŁOSEM") {
-        Switch("Przycisk mikrofonu", s.voice, "Słucha tylko po dotknięciu. Mowę rozpoznaje usługa z tabletu, zwykle Google.") { v -> actions.change { it.copy(voice = v) } }
+        val mode = if (!s.voice) 0 else if (!s.wakeWord) 1 else 2
+        Line("Uruchamianie") {
+            for ((i, name) in listOf("Wyłączone", "Po dotknięciu", "Dotyk i „OK Supla”").withIndex()) Btn(
+                {
+                    if (i == 2) actions.enableWakeWord() else actions.change { it.copy(voice = i == 1, wakeWord = false) }
+                },
+                Modifier.height(48.dp), name, style = T.s16, bg = if (i == mode) C.Acc else C.Btn, fg = if (i == mode) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 18.dp),
+            )
+        }
+        Txt(
+            when (mode) {
+                0 -> "Przycisk mikrofonu jest ukryty."
+                1 -> "Panel słucha tylko po dotknięciu mikrofonu. Mowę rozpoznaje usługa z tabletu, zwykle Google."
+                else -> "Powiedz „OK Supla”, poczekaj na „Słucham” i wydaj polecenie. Hasło (funkcja eksperymentalna) rozpoznaje sam tablet, bez internetu. " +
+                    "Dopiero polecenie po haśle trafia do usługi rozpoznawania mowy, zwykle Google."
+            },
+            T.s16, C.Mut,
+        )
         Txt("Przykłady: „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”, „co jest otwarte”.", T.s16, C.Mut)
     }
     Card("DŹWIĘK") {

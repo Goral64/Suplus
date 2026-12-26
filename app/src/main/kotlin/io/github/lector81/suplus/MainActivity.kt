@@ -90,7 +90,12 @@ class MainActivity : ComponentActivity() {
         if (ok) panel.listen() else panel.say("Bez zgody na mikrofon sterowanie głosem nie działa. Zgodę włączysz w ustawieniach Androida.")
     }
 
+    private val askWake = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) panel.store.update { it.copy(voice = true, wakeWord = true) } else panel.say("Bez zgody na mikrofon panel nie usłyszy hasła.")
+    }
+
     private val actions = object : Actions {
+        override fun enableWakeWord() = askWake.launch(Manifest.permission.RECORD_AUDIO)
         override fun listen() {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) panel.listen()
             else askMic.launch(Manifest.permission.RECORD_AUDIO)

@@ -92,6 +92,7 @@ interface Actions {
     fun testSound()
     fun listen()
     fun closeVoice()
+    fun enableWakeWord()
     fun runVoice(commands: List<VoiceCommand>)
     fun checkUpdate()
     fun installUpdate()
@@ -137,7 +138,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                             if (ui.settings.voiceInfo) actions.listen()
                             else question = Question(
                                 "Sterowanie głosem",
-                                "Suplus słucha tylko po dotknięciu mikrofonu. Mowę zamienia na tekst usługa rozpoznawania z tabletu, zwykle Google, która może wysłać nagranie na swoje serwery.",
+                                "Polecenie nagrywa się dopiero, gdy widać „Słucham”. Mowę zamienia na tekst usługa rozpoznawania z tabletu, zwykle Google, która może wysłać nagranie na swoje serwery.",
                                 "Dalej",
                             ) {
                                 actions.change { it.copy(voiceInfo = true) }

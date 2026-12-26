@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.lector81.suplus.core.Link
@@ -83,6 +84,7 @@ class EkranyTest {
         override fun installUpdate() = Unit
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
+        override fun enableWakeWord() { sent += "wake" }
         override fun closeVoice() { sent += "close" }
         override fun runVoice(commands: List<VoiceCommand>) { commands.forEach { sent += "${it.op} ${it.id} ${it.param}" } }
     }
@@ -143,6 +145,7 @@ class EkranyTest {
         show(state.copy(voice = VoiceState.Reply(text, VoiceParser(views).parse(text))))
         shot("glos-brama")
         assertEquals(emptyList<String>(), sent)
+        rule.onNodeWithText("Anuluj").assertIsDisplayed()
         rule.onNodeWithText("Tak").performClick()
         assertEquals(listOf("A 1 0"), sent)
     }
@@ -154,6 +157,15 @@ class EkranyTest {
         shot("glos-wybor")
         rule.onAllNodesWithText("Kuchnia").onLast().performClick()
         assertEquals(listOf("A 6 0"), sent)
+    }
+
+    @Test
+    fun wyborHasla() {
+        show(state.copy(settings = state.settings.copy(wakeWord = true)), Tab.PANEL, Page.DISPLAY)
+        rule.onNodeWithText("STEROWANIE GŁOSEM").performScrollTo()
+        shot("panel-glos")
+        rule.onNodeWithText("Dotyk i „OK Supla”").performClick()
+        assertEquals(listOf("wake"), sent)
     }
 
     @Test

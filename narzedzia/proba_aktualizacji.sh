@@ -24,6 +24,17 @@ widac || koniec "aplikacja sie nie uruchomila"
 echo "przed: $(wersja)"
 adb shell run-as $P mkdir -p files
 adb shell run-as $P cp /data/local/tmp/nowa.apk files/nowa.apk
+# haslo "OK Supla": nagranie z haslem ma je wykryc, zwykla rozmowa nie
+for w in haslo zwykle; do
+  adb push narzedzia/$w.wav /data/local/tmp/$w.wav && adb shell chmod 644 /data/local/tmp/$w.wav
+  adb shell run-as $P cp /data/local/tmp/$w.wav files/$w.wav
+  adb shell am broadcast -n $P/io.github.lector81.suplus.ProbaReceiver --es wav $w.wav
+done
+sleep 15
+adb logcat -d -s Suplus:V | grep HASLO
+adb logcat -d -s Suplus:V | grep -q "haslo.wav trafien=1" || koniec "haslo OK Supla nie zostalo wykryte"
+adb logcat -d -s Suplus:V | grep -q "zwykle.wav trafien=0" || koniec "falszywe wykrycie hasla"
+echo "OK haslo dziala"
 adb logcat -c
 adb shell am broadcast -n $P/io.github.lector81.suplus.ProbaReceiver
 okno() { adb shell uiautomator dump /sdcard/o.xml >/dev/null 2>&1; adb exec-out cat /sdcard/o.xml | tr '>' '\n' | grep -E 'text="(Update|UPDATE|Install|INSTALL)"' | head -1; }

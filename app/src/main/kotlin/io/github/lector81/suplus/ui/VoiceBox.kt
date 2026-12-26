@@ -62,7 +62,7 @@ fun VoiceBox(state: VoiceState, actions: Actions) = Shade(actions::closeVoice) {
         when (reply) {
             is VoiceReply.Confirm -> {
                 Txt(reply.question, T.s24, align = TextAlign.Center)
-                Buttons(actions, "Tak") { actions.runVoice(reply.commands) }
+                Buttons(actions, "Tak", "Anuluj") { actions.runVoice(reply.commands) }
             }
 
             is VoiceReply.Choose -> {
@@ -90,8 +90,8 @@ fun VoiceBox(state: VoiceState, actions: Actions) = Shade(actions::closeVoice) {
 }
 
 @Composable
-private fun Buttons(actions: Actions, yes: String, onYes: () -> Unit) =
+private fun Buttons(actions: Actions, yes: String, no: String = "Zamknij", onYes: () -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Btn(actions::closeVoice, Modifier.weight(1f).height(64.dp), "Zamknij", style = T.s24)
+        Btn(actions::closeVoice, Modifier.weight(1f).height(64.dp), no, style = T.s24)
         Btn(onYes, Modifier.weight(1f).height(64.dp), yes, style = T.s24, bg = C.Acc, fg = C.OnAcc)
     }
