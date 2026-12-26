@@ -37,9 +37,15 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
     /** Wyniki akcji odebrane od serwera, jeszcze nieodczytane. */
     val actionResults = ArrayDeque<Int>()
 
-    val channels: List<SuplaChannel> get() = map.values.toList()
+    val channels: List<SuplaChannel> get() = map.values.map { c ->
+        val b = batteries[c.id]
+        val u = units[c.id]
+        if (b == null && u == null) c else c.copy(battery = b, units = u)
+    }
 
     private val map = LinkedHashMap<Int, SuplaChannel>()
+    private val batteries = HashMap<Int, Battery>()
+    private val units = HashMap<Int, Units>()
     private val reader = PacketReader()
     private var rrId = 0
     private var relationsFromStart = true
@@ -115,6 +121,13 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         })
     }
 
+    /** Prosi o ustawienia kanalu: jednostke i dokladnosc. Serwer odpowiada pakietem CHANNEL_CONFIG. */
+    private fun askConfig(channelId: Int) = call(P.GET_CHANNEL_CONFIG, body(9) {
+        putInt(channelId)
+        put(0)                                               // SUPLA_CONFIG_TYPE_DEFAULT
+        putInt(0)
+    })
+
     // ---- odbior ----
     fun receive(data: ByteArray) {
         reader.feed(data) { p ->
@@ -163,9 +176,16 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
                 next = false
             }
 
+            P.STATE_PACK -> takeStates(d)
+            P.EXTENDED_VALUE_PACK -> takeExtended(d)
+            P.CHANNEL_CONFIG -> {
+                takeConfig(d)
+                next = false
+            }
+
             // te paczki nie sa potrzebne, ale serwer czeka na potwierdzenie
             P.LOCATION_UPDATE, P.LOCATION_PACK, P.GROUP_PACK, P.GROUP_PACK_B, P.GROUP_RELATION_PACK,
-            P.SCENE_PACK, P.SCENE_STATE_PACK, P.EXTENDED_VALUE_PACK, P.STATE_PACK -> Unit
+            P.SCENE_PACK, P.SCENE_STATE_PACK -> Unit
 
             else -> next = false
         }
@@ -202,7 +222,7 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
             map[id] = SuplaChannel(
                 id = id,
                 func = func,
-                online = online and 1 != 0,
+                online = isOnline(online),
                 hasSensor = subType == P.SUBV_SENSOR,
                 value = value,
                 sub0 = (sub and 255).toInt(),
@@ -211,6 +231,7 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
                 thermoId = old?.thermoId ?: 0,
                 parentId = old?.parentId ?: 0,
             )
+            if (isGeneral(func)) askConfig(id)
             changes++
         }
     }
@@ -226,13 +247,86 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         val subType = if (b) d.get().toInt() else null
         val c = map[id] ?: SuplaChannel(id, 0)
         map[id] = c.copy(
-            online = online and 1 != 0,
+            online = isOnline(online),
             value = value,
             sub0 = sub0,
             sub1 = sub1,
             hasSensor = if (subType != null) subType == P.SUBV_SENSOR else c.hasSensor || sub0 != 0 || sub1 != 0,
         )
         changes++
+    }
+
+    /** Stan urzadzen (TDSC_ChannelState): potrzebna jest tylko bateria. */
+    private fun takeStates(d: ByteBuffer) {
+        repeat(count(d, P.PACK_MAX)) {
+            val at = d.position()
+            d.int                                            // odbiorca
+            val id = d.int
+            val fields = d.int
+            d.position(at + 26)
+            val level = d.get().toInt() and 255
+            val powered = d.get().toInt() != 0
+            d.position(at + 40)
+            val state = d.get().toInt()
+            d.position(at + P.CHANNEL_STATE)
+            fun has(f: Int) = fields and f != 0
+            val low = has(P.STATE_BATTERY_STATE) && state == 1
+            val known = level.takeIf { has(P.STATE_BATTERY_LEVEL) && it in 1..100 }
+            val b = if (has(P.STATE_BATTERY_POWERED) && !powered || known == null && !low) null else Battery(known, low)
+            if (batteries[id] != b) {
+                if (b == null) batteries.remove(id) else batteries[id] = b
+                changes++
+            }
+        }
+    }
+
+    /** Dodatkowe dane kanalow; z licznikow impulsow bierzemy jednostke. */
+    private fun takeExtended(d: ByteBuffer) {
+        val n = count(d, P.EXTENDED_PACK_MAX)
+        d.int                                                // rozmiar paczki
+        repeat(n) {
+            val id = d.int
+            val type = d.get().toInt()
+            val size = d.int
+            if (size < 0 || size > d.remaining()) throw ProtocolException("nieprawidłowe dane licznika")
+            val end = d.position() + size
+            if (type == P.EV_IMPULSE_COUNTER && size >= 20) {
+                d.position(d.position() + 11)                // koszt, cena, waluta
+                setUnits(id, Units("", text(d, 9).replace("m3", "m³"), null))
+            }
+            d.position(end)
+        }
+    }
+
+    private fun takeConfig(d: ByteBuffer) {
+        val ok = d.get().toInt() == 1
+        val id = d.int
+        val func = d.int
+        val type = d.get().toInt()
+        val size = d.short.toInt() and 0xFFFF
+        if (!ok || type != 0 || !isGeneral(func) || size < 50 || size > d.remaining()) return
+        d.position(d.position() + (if (func == 530) 1 else 0) + 16)   // rodzaj licznika; przeliczenie robi serwer
+        val precision = d.get().toInt() and 255
+        val before = text(d, P.UNIT)
+        val after = text(d, P.UNIT)
+        val tightBefore = d.get().toInt() != 0
+        val tightAfter = d.get().toInt() != 0
+        setUnits(id, Units(
+            if (before.isEmpty() || tightBefore) before else "$before ",
+            if (after.isEmpty() || tightAfter) after else " $after",
+            precision,
+        ))
+    }
+
+    private fun setUnits(id: Int, u: Units) {
+        if (units.put(id, u) != u) changes++
+    }
+
+    private fun text(d: ByteBuffer, size: Int): String {
+        val raw = ByteArray(size)
+        d.get(raw)
+        val end = raw.indexOf(0).let { if (it < 0) size else it }
+        return String(raw, 0, end, Charsets.UTF_8)
     }
 
     /** Ktory kanal jest przypisany do ktorego. Znacznik: 2 = poczatek listy, 1 = koniec; po zmianie serwer przysyla cala liste od nowa. */

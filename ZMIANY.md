@@ -1,5 +1,15 @@
 # Co się zmieniło
 
+## 0.2.1
+- Czujniki, które śpią i nie dają znaku życia (np. na baterie), są pokazywane jako offline. Wcześniej panel uznawał je za połączone, więc zamiast odczytu
+  było „--”, a uśpione okno mogło pokazać się jako otwarte.
+- Gdy czujnik milczy, widać **ostatni odczyt** z godziną, wyszarzony. Dotyczy temperatury, wilgotności, liczników i pomiarów, nigdy bram, drzwi ani okien.
+- Nowe odczyty: **liczniki wody, gazu, prądu i ciepła** (impulsowe) oraz **kanały ogólnego przeznaczenia** z jednostką i dokładnością z SUPLA Cloud.
+- **Ikona baterii** przy urządzeniach, które podają SUPLI jej poziom. Przy bramie i termostacie widać baterię przypisanego czujnika.
+- Termostaty pokazują, co robią: **Grzeje, Chłodzi, Czeka, Wyłączony** albo offline.
+- Rolety: do wyboru **okno z roletą**, w którym przesuwasz jej dolną krawędź (Panel → Ekran i dźwięk → Rolety). Zasłony przesuwa się w bok.
+- Głos: czytelniejsze nazwy opcji – Wyłączone, Ikona mikrofonu, Komenda „OK Supla”.
+
 ## 0.2.0
 - Nowość: **sterowanie głosem** po polsku. Dotknij mikrofonu i powiedz np. „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”
   albo „co jest otwarte”. Używaj nazw kanałów z SUPLA.

@@ -35,6 +35,8 @@ object P {
     const val SCENE_PACK = 900
     const val SCENE_STATE_PACK = 910
     const val EXECUTE_ACTION = 1000
+    const val GET_CHANNEL_CONFIG = 1200
+    const val CHANNEL_CONFIG = 1210
     const val ACTION_RESULT = 1020
 
     // rozmiary
@@ -47,6 +49,13 @@ object P {
     const val CAPTION = 401
     const val PACK_MAX = 20
     const val RELATION_PACK_MAX = 100
+    const val EXTENDED_PACK_MAX = 5
+    const val CHANNEL_STATE = 50                             // TDSC_ChannelState
+    const val UNIT = 15
+    const val EV_IMPULSE_COUNTER = 20
+    const val STATE_BATTERY_LEVEL = 0x4
+    const val STATE_BATTERY_POWERED = 0x8
+    const val STATE_BATTERY_STATE = 0x20000
 
     const val RESULT_TRUE = 3
     const val SUBJECT_CHANNEL = 1
