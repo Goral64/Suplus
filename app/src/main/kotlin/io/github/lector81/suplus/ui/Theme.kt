@@ -99,6 +99,7 @@ fun Btn(
     modifier: Modifier = Modifier,
     text: String? = null,
     icon: ImageVector? = null,
+    iconSize: Int = 18,
     label: String? = text,
     style: TextStyle = T.s20,
     bg: Color = C.Btn,
@@ -117,7 +118,7 @@ fun Btn(
         contentAlignment = Alignment.Center,
     ) {
         if (text != null) Txt(text, style, color, lines = 1)
-        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = color)
+        if (icon != null) Icon(icon, null, Modifier.size(iconSize.dp), tint = color)
     }
 }
 

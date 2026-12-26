@@ -198,7 +198,7 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
             Icon(Icons.Cloud, null, Modifier.size(30.dp, 24.dp), tint = C.Blue)
             Column {
                 Txt(fmt("%.1f °C", temp), T.s24, lines = 1)
-                Txt("na zewnątrz" + (out.hum?.let { fmt(" · %.0f%% wilg.", it) } ?: ""), T.s16, C.Mut, lines = 1)
+                Txt("na zewnątrz" + (out.hum?.let { fmt(" · %.0f%%", it) + " wilg." } ?: ""), T.s16, C.Mut, lines = 1)
             }
         }
         Spacer(Modifier.weight(1f))
@@ -209,7 +209,7 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
             Box(Modifier.size(10.dp).background(color, CircleShape))
             Txt(text, T.s16, C.Mut, lines = 1)
         }
-        Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
+        Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
     }
 }
 
@@ -287,7 +287,7 @@ private fun SetupScreen(ui: UiState, actions: Actions) {
         ) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp))
             Txt("Suplus", T.s36)
-            Txt("Zaloguj panel do konta SUPLA. Przed połączeniem włącz w SUPLA Cloud rejestrację aplikacji.", T.s20, C.Mut, align = TextAlign.Center)
+            Txt("Zaloguj panel do konta SUPLA. Przed połączeniem włącz w SUPLA Cloud rejestrację aplikacji, a potem przypisz tam panelowi identyfikator dostępu.", T.s20, C.Mut, align = TextAlign.Center)
             AccountForm(ui, actions)
             Txt("wersja ${ui.version}", T.s16, C.Mut)
         }

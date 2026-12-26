@@ -125,7 +125,8 @@ private fun stateOf(v: ChannelView) = if (!v.online) "offline" else v.state
 private fun GateTile(v: ChannelView, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
-        Chip(stateOf(v).lowercase(), colorOf(v.tone))
+        val short = if (v.gate == Gate.PARTIAL) (if (v.func == 90) "uchylone" else "uchylona") else stateOf(v).lowercase()
+        Chip(short, colorOf(v.tone))
     }
     if (v.kind == Kind.GATE && v.gate == Gate.UNKNOWN) Txt("bez czujnika położenia", T.s16, C.Mut)
     val op = when {
@@ -165,7 +166,7 @@ private fun HvacTile(v: ChannelView, actions: Actions) = TileBox {
     LaunchedEffect(v.set.lo) { if (wanted == v.set.lo) wanted = null }
     val active = v.online && v.mode != HvacMode.OFF && v.set.ok
     val shown = wanted ?: v.set.lo
-    fun step(d: Int) { wanted = stepSetpoint(v.func, shown, d) }
+    fun step(d: Int) { wanted = stepSetpoint(v.func, wanted ?: v.set.lo, d) }  // biezacy stan: szybkie dotkniecia sie sumuja
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
