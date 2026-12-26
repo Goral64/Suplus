@@ -131,7 +131,7 @@ private fun stateOf(v: ChannelView) = if (!v.online) "offline" else v.state
 private fun GateTile(v: ChannelView, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
-        BatteryIcon(v.battery)
+        if (v.battery != null) Box(Modifier.padding(top = 7.dp)) { BatteryIcon(v.battery) }
         val short = if (v.gate == Gate.PARTIAL) (if (v.func == 90) "uchylone" else "uchylona") else stateOf(v).lowercase()
         Chip(short, colorOf(v.tone))
     }
