@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.1.1
+- Nowe logo Suplus: w lewym górnym rogu panelu, na ekranie pierwszego uruchomienia i jako ikona aplikacji.
+- Wydania z opisem zmian pojawiają się w Releases automatycznie po zmianie numeru wersji.
+
 ## 0.1.0
 - Pierwsza wersja: odpowiednik panelu SupLans na tablety z Androidem 8.0 i nowszym.
 - Połączenie z SUPLA jako aplikacja kliencka. Serwer można znaleźć automatycznie po adresie e-mail.

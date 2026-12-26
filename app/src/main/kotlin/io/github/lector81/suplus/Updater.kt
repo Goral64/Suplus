@@ -90,7 +90,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope) {
             val assets = o.getJSONArray("assets")
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                if (a.getString("name").endsWith(".apk")) return Release(o.getString("tag_name").removePrefix("v"), a.getString("browser_download_url"))
+                if (a.getString("name") == BuildConfig.PLIK) return Release(o.getString("tag_name").removePrefix("v"), a.getString("browser_download_url"))
             }
             return null
         } finally {

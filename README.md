@@ -1,13 +1,15 @@
-<p align="center"><img src="app/src/main/res/drawable-nodpi/logo.png" width="96" alt="Suplus"></p>
+# Suplus – Supla na tablecie, na dużym ekranie
 
-# Suplus
+![Suplus – Supla na tablecie, na dużym ekranie](grafiki/baner.png)
 
 **Panel [SUPLA](https://www.supla.org) na tablet z Androidem.** Odpowiednik firmware'u SupLans (ESP32-P4) w postaci aplikacji APK:
-ten sam wygląd, te same zakładki i zasady działania. Łączy się z SUPLA Cloud jak aplikacja na telefonie i nie potrzebuje serwera w domu.
+ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Cloud jak aplikacja na telefonie i nie potrzebuje serwera w domu.
+
+**[Pobierz](https://github.com/Lector81/Suplus/releases)** · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Wesprzyj projekt](#wesprzyj-projekt)
 
 ![Ekran główny](docs/ekran-glowny.png)
 
-> **Status:** wersja 0.1.0, wczesna. Protokół i logika są porównane w testach z kodem SupLans, a ekrany narysowane automatycznie.
+> **Status:** wczesna wersja do testów. Protokół i logika są porównane w testach z kodem SupLans, a zrzuty ekranów rysuje ten sam kod.
 > **Aplikacja nie była jeszcze uruchamiana na prawdziwym tablecie ani z prawdziwym kontem SUPLA.**
 
 ## Co potrafi
@@ -28,10 +30,10 @@ ten sam wygląd, te same zakładki i zasady działania. Łączy się z SUPLA Clo
 
 ## Instalacja
 
-**Wersja do prób:** otwórz **Actions → Kompilacja**, wybierz ostatnie zielone uruchomienie i pobierz `Suplus-test` (na dole strony).
-W archiwum zip jest `Suplus-test.apk`. Otwórz go na tablecie i zezwól na instalację z tego źródła. Aplikacja nazywa się „Suplus test”.
+1. Na tablecie otwórz [Releases](https://github.com/Lector81/Suplus/releases) i pobierz `Suplus.apk` z najnowszego wydania.
+2. Otwórz pobrany plik i zezwól na instalację z tego źródła.
 
-**Wydanie:** plik `Suplus.apk` z zakładki **Releases** (gdy pojawi się pierwsze wydanie).
+`Suplus-test.apk` to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
 
 ## Pierwsze uruchomienie
 
@@ -67,20 +69,27 @@ Android Studio (otwórz folder) albo `./gradlew :app:assembleProba`. Testy: `./g
 
 ### Wydanie nowej wersji
 
-1. Zmień `wersja` w `app/build.gradle.kts` i dopisz sekcję `## <numer>` na górze `ZMIANY.md`.
-2. **Actions → Wydanie → Run workflow**.
+Zmień `wersja` w `app/build.gradle.kts` i dopisz sekcję `## <numer>` na górze `ZMIANY.md`. Po wysłaniu zmian na `main` GitHub sam zbuduje APK,
+przetestuje go i opublikuje wydanie z opisem zmian i dopiskiem o wsparciu (`.github/wsparcie.md`).
 
-Jednorazowo przygotuj klucz podpisu i zachowaj jego kopię. Bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
+Sekret `APK_KLUCZ` (keystore PKCS12 w base64) daje stały podpis i plik `Suplus.apk`. Hasło do niego to sekret `APK_KLUCZ_HASLO`;
+bez niego używane jest to samo hasło co w SuplikWearOS, więc możesz użyć tego samego klucza. Dopóki sekretu nie ma, wydania są oznaczone
+jako „Pre-release” i mają tylko `Suplus-test.apk`. Zachowaj kopię klucza: bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
 
-```
-keytool -genkeypair -keystore suplus.jks -alias suplus -keyalg RSA -keysize 4096 -validity 20000
-base64 -w0 suplus.jks
-```
+Aplikacja szuka nowych wersji w wydaniach tego repozytorium, więc aktualizacje z tabletu zadziałają dopiero, gdy będzie ono publiczne.
 
-W **Settings → Secrets and variables → Actions** dodaj `SUPLUS_KLUCZ` (wynik `base64`), `SUPLUS_KLUCZ_HASLO` i `SUPLUS_KLUCZ_ALIAS` (`suplus`).
-Panel sprawdza nowe wersje w wydaniach tego repozytorium, więc aktualizacje z aplikacji zadziałają dopiero, gdy będzie ono publiczne.
+Baner odświeża `python3 narzedzia/baner.py`: wstawia aktualny zrzut ekranu głównego do `grafiki/baner-wzor.png`.
+
+## Wesprzyj projekt
+
+Suplus jest darmowy i rozwijam go po godzinach. Jeśli Ci się przydaje, możesz postawić mi kawę:
+
+- [buycoffee.to/lector](https://buycoffee.to/lector)
+- [PayPal](https://www.paypal.com/paypalme/Lector)
+
+Wpłata jest dobrowolna i niczego nie odblokowuje. Pomaga też zgłoszenie błędu albo gwiazdka na GitHubie. Dziękuję!
 
 ## Licencja
 
 GPL-2.0 (plik [LICENSE](LICENSE)), jak SupLans i biblioteki SUPLA. Czcionka Montserrat: OFL. Ikony Font Awesome Free: CC BY 4.0 (`licencje/`).
-Suplus nie jest oficjalnym produktem SUPLA; nazwa i logo SUPLA należą do ich właścicieli.
+Suplus nie jest oficjalnym produktem SUPLA; nazwa SUPLA należy do jej właściciela.

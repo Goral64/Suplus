@@ -159,7 +159,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
 private fun SideBar(tab: Tab, visible: Set<Tab>, onTab: (Tab) -> Unit) {
     Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp))
+            Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(20.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab) { onTab(t) }
@@ -285,7 +285,7 @@ private fun SetupScreen(ui: UiState, actions: Actions) {
             Modifier.width(640.dp).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp))
+            Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp).clip(RoundedCornerShape(28.dp)))
             Txt("Suplus", T.s36)
             Txt("Zaloguj panel do konta SUPLA. Przed połączeniem włącz w SUPLA Cloud rejestrację aplikacji, a potem przypisz tam panelowi identyfikator dostępu.", T.s20, C.Mut, align = TextAlign.Center)
             AccountForm(ui, actions)

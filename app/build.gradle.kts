@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val wersja = "0.1.0"                                         // przy zmianie dopisz tez sekcje w ZMIANY.md
+val wersja = "0.1.1"                                         // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
 
 fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -19,16 +19,19 @@ android {
         versionCode = numer(wersja)
         versionName = wersja
         buildConfigField("String", "REPO", "\"Lector81/Suplus\"")
+        buildConfigField("String", "PLIK", "\"Suplus.apk\"")    // plik wydania, ktory pobiera aktualizacja
     }
 
     signingConfigs {
-        // Klucz wydan przychodzi tylko z sekretow GitHuba (patrz README), nigdy z repozytorium
-        val plik = System.getenv("SUPLUS_KLUCZ_PLIK")
-        if (!plik.isNullOrEmpty()) create("wydanie") {
-            storeFile = file(plik)
-            storePassword = System.getenv("SUPLUS_KLUCZ_HASLO")
-            keyAlias = System.getenv("SUPLUS_KLUCZ_ALIAS")
-            keyPassword = System.getenv("SUPLUS_KLUCZ_HASLO")
+        // Staly klucz wydan przychodzi tylko z sekretu GitHuba APK_KLUCZ (patrz README), nigdy z repozytorium
+        System.getenv("KLUCZ_PLIK")?.let { p ->
+            create("staly") {
+                storeFile = file(p)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KLUCZ_HASLO")
+                keyAlias = System.getenv("KLUCZ_ALIAS")
+                keyPassword = System.getenv("KLUCZ_HASLO")
+            }
         }
     }
 
@@ -37,7 +40,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("wydanie")
+            signingConfig = signingConfigs.findByName("staly")
         }
         // Wersja do prob: osobna aplikacja "Suplus test", kazda kompilacja daje sie wgrac na poprzednia
         create("proba") {
@@ -46,6 +49,7 @@ android {
             versionNameSuffix = "-test"
             signingConfig = signingConfigs.getByName("debug")
             resValue("string", "app_name", "Suplus test")
+            buildConfigField("String", "PLIK", "\"Suplus-test.apk\"")
             matchingFallbacks += "release"
         }
         debug { resValue("string", "app_name", "Suplus debug"); applicationIdSuffix = ".debug" }
