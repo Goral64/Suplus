@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.R
 import io.github.lector81.suplus.Settings
 import io.github.lector81.suplus.UpdateState
@@ -157,28 +158,29 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
 
 @Composable
 private fun SideBar(tab: Tab, visible: Set<Tab>, onTab: (Tab) -> Unit) {
+    val high = if (visible.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
     Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(20.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab) { onTab(t) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 72) 6.dp else 8.dp)) {
+                for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab, high) { onTab(t) }
             }
-            TabButton(Tab.PANEL, tab == Tab.PANEL) { onTab(Tab.PANEL) }
+            TabButton(Tab.PANEL, tab == Tab.PANEL, high) { onTab(Tab.PANEL) }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF222C33)))
     }
 }
 
 @Composable
-private fun TabButton(t: Tab, on: Boolean, onClick: () -> Unit) {
+private fun TabButton(t: Tab, on: Boolean, high: Int, onClick: () -> Unit) {
     val c = if (on) C.Fg else C.TabOff
     Column(
-        Modifier.size(80.dp, 72.dp).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side).clickable(role = Role.Tab, onClick = onClick),
+        Modifier.size(84.dp, high.dp).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side).clickable(role = Role.Tab, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(ICONS.getValue(t)(), null, Modifier.height(24.dp).widthIn(max = 32.dp), tint = c)
-        Txt(t.title, T.s16, c, lines = 1)
+        Txt(t.title, T.s16.copy(fontSize = 15.sp), c, lines = 1)
     }
 }
 

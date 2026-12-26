@@ -13,12 +13,13 @@ koniec() {
   adb exec-out screencap -p > proba.png
   exit 1
 }
+adb shell settings put secure immersive_mode_confirmations confirmed   # podpowiedz Androida o pelnym ekranie zaslania okna
 adb install -r "$1" || exit 1
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb push "$2" /data/local/tmp/nowa.apk && adb shell chmod 644 /data/local/tmp/nowa.apk
-adb shell am start -W -n $P/io.github.lector81.suplus.MainActivity
-sleep 5
+# swiezo uruchomiony emulator potrafi zaslonic aplikacje wlasnymi oknami, wiec uruchamiamy ja az zostanie na wierzchu
+i=0; while [ $i -lt 6 ]; do adb shell am start -W -n $P/io.github.lector81.suplus.MainActivity; sleep 10; widac && break; i=$((i+1)); done
 widac || koniec "aplikacja sie nie uruchomila"
 echo "przed: $(wersja)"
 adb shell run-as $P mkdir -p files
