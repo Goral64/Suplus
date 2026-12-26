@@ -5,7 +5,7 @@
 **Panel [SUPLA](https://www.supla.org) na tablet z Androidem.** Odpowiednik firmware'u SupLans (ESP32-P4) w postaci aplikacji APK:
 ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Cloud jak aplikacja na telefonie i nie potrzebuje serwera w domu.
 
-**[Pobierz](https://github.com/Lector81/Suplus/releases)** · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Wesprzyj projekt](#wesprzyj-projekt)
+**[Pobierz najnowszą wersję](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk)** · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Wesprzyj projekt](#wesprzyj-projekt)
 
 ![Ekran główny](docs/ekran-glowny.png)
 
@@ -30,10 +30,10 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 
 ## Instalacja
 
-1. Na tablecie otwórz [Releases](https://github.com/Lector81/Suplus/releases) i pobierz `Suplus.apk` z najnowszego wydania (jeśli go tam nie ma: `Suplus-test.apk`).
+1. Na tablecie pobierz [Suplus.apk](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk). Ten link zawsze prowadzi do najnowszej podpisanej wersji.
 2. Otwórz pobrany plik i zezwól na instalację z tego źródła. Play Protect może ostrzegać, bo aplikacja nie pochodzi ze Sklepu Play.
 
-`Suplus-test.apk` to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
+`Suplus-test.apk` z [Releases](https://github.com/Lector81/Suplus/releases) to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
 
 ## Pierwsze uruchomienie
 
@@ -52,7 +52,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 ## Różnice względem SupLans
 
 - Ustawienia są w aplikacji (zakładka Panel), a nie na stronie WWW. Nie ma konfiguracji Wi-Fi, hasła do strony ani klawisza BOOT.
-- Nowe wersje instalujesz jednym przyciskiem albo same w nocy (Android 12+, opcja w Panel → Stan). Na starszym Androidzie instalację trzeba potwierdzić.
+- Panel sam znajduje i pobiera nową wersję, ale nic nie instaluje się bez zgody użytkownika.
 - „Zamknij wszystkie” rolety i otwarcie furtki pytają o potwierdzenie.
 - Zawory pokazują właściwy stan, ciepła woda użytkowa ma zakres 5–80°, a kilka szybkich dotknięć − / + wysyła jedno polecenie.
 - Po minucie w tle aplikacja rozłącza się z SUPLA. Ostrzeżenia działają tylko, gdy Suplus jest na ekranie.
@@ -76,7 +76,7 @@ Sekret `APK_KLUCZ` (keystore PKCS12 w base64) daje stały podpis i plik `Suplus.
 bez niego używane jest to samo hasło co w SuplikWearOS, więc możesz użyć tego samego klucza. Dopóki sekretu nie ma, wydania są oznaczone
 jako „Pre-release” i mają tylko `Suplus-test.apk`. Zachowaj kopię klucza: bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
 
-Aplikacja szuka nowych wersji w wydaniach tego repozytorium. Przed każdym wydaniem Actions sprawdza na emulatorze, czy aktualizacja bez pytania działa.
+Aplikacja szuka nowych wersji w wydaniach tego repozytorium.
 
 Baner odświeża `python3 narzedzia/baner.py`: wstawia aktualny zrzut ekranu głównego do `grafiki/baner-wzor.png`.
 
