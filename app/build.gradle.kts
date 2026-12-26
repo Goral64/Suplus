@@ -32,7 +32,7 @@ android {
                 storePassword = System.getenv("KLUCZ_HASLO")
                 keyAlias = System.getenv("KLUCZ_ALIAS")
                 keyPassword = System.getenv("KLUCZ_HASLO")
-                enableV1Signing = true                       // stary format podpisu: bez niego zawiesza sie instalator paneli Dahua
+                enableV1Signing = true                       // stary format podpisu: przypuszczalna przyczyna awarii instalatora Dahua, niepotwierdzona
                 enableV2Signing = true
             }
         }

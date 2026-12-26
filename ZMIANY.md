@@ -7,7 +7,7 @@
 - Do wyboru w Panel → Głos: wyłączone, po dotknięciu (domyślnie) albo także na hasło **„OK Supla”**. Hasło rozpoznaje sam tablet, bez internetu.
   To funkcja eksperymentalna i nie wykrywa hasła za każdym razem.
 - Polecenia zamienia na tekst usługa rozpoznawania mowy z tabletu, zwykle Google. Potrzebna jest zgoda na mikrofon i język polski w tej usłudze.
-- Instalacja na panelach, których instalator zamykał się przy otwieraniu pliku (np. domofony Dahua z Androidem): dodany starszy format podpisu.
+- Próba naprawy instalacji na panelach Dahua, na których instalator się zamyka: dodany starszy format podpisu i prostsza ikona. Czeka na potwierdzenie na urządzeniu.
 - Plik aplikacji jest większy (ok. 30 MB) przez moduł rozpoznawania hasła.
 
 ## 0.1.3
