@@ -3,8 +3,7 @@
 # Nowy numer "wersja" w app/build.gradle.kts = nowe wydanie w Releases, samo, z opisem z ZMIANY.md i dopiskiem o wsparciu.
 #
 # Sekret APK_KLUCZ (keystore PKCS12 w base64) daje stale podpisane Suplus.apk. Haslo: sekret APK_KLUCZ_HASLO (domyslnie "suplawear",
-# jak w SuplikWearOS). Bez klucza wydanie ma tylko Suplus-test.apk i oznaczenie "Pre-release"; po dodaniu klucza kolejne
-# uruchomienie samo je uzupelni.
+# jak w SuplikWearOS). Bez klucza wydanie nie powstaje.
 name: Kompilacja
 on:
   push:
@@ -143,18 +142,8 @@ jobs:
         run: |
           V=$(sed -n 's/^val wersja = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)
           [ -n "$V" ] || { echo "::error::Nie znaleziono numeru wersji"; exit 1; }
-          if PLIKI=$(gh release view "v$V" --json assets --jq '.assets[].name' 2>/dev/null); then
-            if [ "$STALY" = nie ] || printf '%s\n' "$PLIKI" | grep -qx Suplus.apk; then echo "Wydanie v$V juz jest."; exit 0; fi
-            # wydanie powstalo bez klucza: pliki dokladamy tylko z tego samego kodu, inaczej potrzebny jest nowy numer
-            git fetch -q --depth=1 origin tag "v$V"
-            if ! git diff --quiet "v$V" HEAD -- app core gradle.properties build.gradle.kts settings.gradle.kts; then
-              echo "::warning::Kod zmienil sie od v$V - zwieksz numer wersji, aby wydac Suplus.apk."; exit 0
-            fi
-            narzedzia/opis_wydania.sh "$V" tak > "$RUNNER_TEMP/opis.md"
-            gh release upload "v$V" wynik/Suplus.apk
-            gh release edit "v$V" --notes-file "$RUNNER_TEMP/opis.md" --prerelease=false --latest
-            exit 0
-          fi
-          narzedzia/opis_wydania.sh "$V" "$STALY" > "$RUNNER_TEMP/opis.md" || { echo "::error::Brak opisu wersji $V w ZMIANY.md"; exit 1; }
-          PRE=""; [ "$STALY" = tak ] || PRE="--prerelease"
-          gh release create "v$V" wynik/*.apk --target "$GITHUB_SHA" --title "Suplus $V" --notes-file "$RUNNER_TEMP/opis.md" $PRE
+          if gh release view "v$V" >/dev/null 2>&1; then echo "Wydanie v$V juz jest."; exit 0; fi
+          [ "$STALY" = tak ] || { echo "::warning::Brak sekretu APK_KLUCZ - wydanie v$V nie powstanie."; exit 0; }
+          narzedzia/opis_wydania.sh "$V" > "$RUNNER_TEMP/opis.md" || { echo "::error::Brak opisu wersji $V w ZMIANY.md"; exit 1; }
+          # w wydaniu jest tylko podpisana wersja; Suplus-test.apk zostaje w Actions
+          gh release create "v$V" wynik/Suplus.apk --target "$GITHUB_SHA" --title "Suplus $V" --notes-file "$RUNNER_TEMP/opis.md"

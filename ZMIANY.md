@@ -1,11 +1,8 @@
 # Co się zmieniło
 
 ## 0.1.3
-- Nowa wersja instaluje się tylko za zgodą użytkownika. Opcja nocnej instalacji bez pytania z wersji 0.1.2 została usunięta.
-
-## 0.1.2
+- Aktualizacja: panel sam znajduje i pobiera nową wersję, ale instaluje się ona tylko za zgodą użytkownika.
 - Po aktualizacji panel sam wraca na ekran, jeśli ma zgodę na wyświetlanie nad innymi aplikacjami.
-- Opcja nocnej instalacji nowych wersji (domyślnie wyłączona, usunięta w 0.1.3).
 
 ## 0.1.1
 - Nowe logo Suplus: w lewym górnym rogu panelu, na ekranie pierwszego uruchomienia i jako ikona aplikacji.

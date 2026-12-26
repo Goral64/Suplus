@@ -33,8 +33,6 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 1. Na tablecie pobierz [Suplus.apk](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk). Ten link zawsze prowadzi do najnowszej podpisanej wersji.
 2. Otwórz pobrany plik i zezwól na instalację z tego źródła. Play Protect może ostrzegać, bo aplikacja nie pochodzi ze Sklepu Play.
 
-`Suplus-test.apk` z [Releases](https://github.com/Lector81/Suplus/releases) to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
-
 ## Pierwsze uruchomienie
 
 1. W SUPLA Cloud, w zakładce **Aplikacje**, włącz rejestrację aplikacji.
@@ -73,8 +71,8 @@ Zmień `wersja` w `app/build.gradle.kts` i dopisz sekcję `## <numer>` na górze
 przetestuje go i opublikuje wydanie z opisem zmian i dopiskiem o wsparciu (`.github/wsparcie.md`).
 
 Sekret `APK_KLUCZ` (keystore PKCS12 w base64) daje stały podpis i plik `Suplus.apk`. Hasło do niego to sekret `APK_KLUCZ_HASLO`;
-bez niego używane jest to samo hasło co w SuplikWearOS, więc możesz użyć tego samego klucza. Dopóki sekretu nie ma, wydania są oznaczone
-jako „Pre-release” i mają tylko `Suplus-test.apk`. Zachowaj kopię klucza: bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
+bez niego używane jest to samo hasło co w SuplikWearOS, więc możesz użyć tego samego klucza. Bez sekretu wydanie
+nie powstaje. Wersja do prób (`Suplus-test.apk`) jest tylko w Actions, na stronie uruchomienia. Zachowaj kopię klucza: bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
 
 Aplikacja szuka nowych wersji w wydaniach tego repozytorium.
 
