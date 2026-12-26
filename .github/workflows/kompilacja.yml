@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write        # odswiezanie zrzutow ekranow w docs/
 jobs:
   buduj:
     runs-on: ubuntu-latest
@@ -20,6 +20,15 @@ jobs:
           cache: gradle
       - name: Testy
         run: ./gradlew --console=plain :core:test :app:testDebugUnitTest
+      - name: Zrzuty ekranow w docs/
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          git add docs
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Zrzuty ekranow [skip ci]"
+          git push || echo "::warning::W miedzyczasie pojawila sie nowa zmiana - zrzuty odswiezy nastepne uruchomienie"
       - name: APK
         run: ./gradlew --console=plain :app:assembleProba
       - name: Pliki
