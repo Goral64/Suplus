@@ -143,6 +143,19 @@ private fun StatusPage(ui: UiState, actions: Actions) {
             if (u is UpdateState.Available) "Aktualizuj" else "Sprawdź", style = T.s24, bg = C.Acc, fg = C.OnAcc, enabled = !busy,
         )
         Switch("Sprawdzaj nowe wersje samodzielnie", ui.settings.checkUpdates) { v -> actions.change { it.copy(checkUpdates = v) } }
+        if (ui.canAutoInstall && ui.settings.checkUpdates) {
+            val on = ui.settings.autoInstall
+            Switch("Instaluj nowe wersje same w nocy", on, "Między 2:00 a 5:00, bez pytania, gdy nikt nie używa panelu.") { v ->
+                actions.change { it.copy(autoInstall = v) }
+                if (v && !ui.installAllowed) actions.allowInstall()
+            }
+            if (on && !ui.installAllowed) Line("Android nie pozwala jeszcze Suplusowi instalować aktualizacji.") {
+                Btn(actions::allowInstall, Modifier.height(48.dp), "Zezwól", style = T.s16, fg = C.Orange, pad = PaddingValues(horizontal = 20.dp))
+            }
+            if (on && !ui.canAutostart) Line("Aby panel sam wrócił na ekran po aktualizacji, zezwól na wyświetlanie nad innymi aplikacjami.") {
+                Btn(actions::allowAutostart, Modifier.height(48.dp), "Zezwól", style = T.s16, fg = C.Orange, pad = PaddingValues(horizontal = 20.dp))
+            }
+        }
     }
 }
 

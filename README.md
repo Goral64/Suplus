@@ -9,8 +9,8 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 
 ![Ekran główny](docs/ekran-glowny.png)
 
-> **Status:** wczesna wersja do testów. Protokół i logika są porównane w testach z kodem SupLans, a zrzuty ekranów rysuje ten sam kod.
-> **Aplikacja nie była jeszcze uruchamiana na prawdziwym tablecie ani z prawdziwym kontem SUPLA.**
+> **Status:** wczesna wersja do testów, działa już na pierwszym tablecie (11", Android 12). Uwagi i błędy zgłaszaj
+> w [Issues](https://github.com/Lector81/Suplus/issues) albo w [wątku na forum](https://forum.supla.org/viewtopic.php?t=19324).
 
 ## Co potrafi
 
@@ -31,7 +31,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 ## Instalacja
 
 1. Na tablecie otwórz [Releases](https://github.com/Lector81/Suplus/releases) i pobierz `Suplus.apk` z najnowszego wydania (jeśli go tam nie ma: `Suplus-test.apk`).
-2. Otwórz pobrany plik i zezwól na instalację z tego źródła.
+2. Otwórz pobrany plik i zezwól na instalację z tego źródła. Play Protect może ostrzegać, bo aplikacja nie pochodzi ze Sklepu Play.
 
 `Suplus-test.apk` to wersja do prób. Instaluje się obok zwykłej jako osobna aplikacja „Suplus test” i osobno rejestruje się w SUPLA.
 
@@ -52,7 +52,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 ## Różnice względem SupLans
 
 - Ustawienia są w aplikacji (zakładka Panel), a nie na stronie WWW. Nie ma konfiguracji Wi-Fi, hasła do strony ani klawisza BOOT.
-- Aktualizację pobiera panel, ale instalację potwierdzasz na ekranie, bo tego wymaga Android.
+- Nowe wersje instalujesz jednym przyciskiem albo same w nocy (Android 12+, opcja w Panel → Stan). Na starszym Androidzie instalację trzeba potwierdzić.
 - „Zamknij wszystkie” rolety i otwarcie furtki pytają o potwierdzenie.
 - Zawory pokazują właściwy stan, ciepła woda użytkowa ma zakres 5–80°, a kilka szybkich dotknięć − / + wysyła jedno polecenie.
 - Po minucie w tle aplikacja rozłącza się z SUPLA. Ostrzeżenia działają tylko, gdy Suplus jest na ekranie.
@@ -76,7 +76,7 @@ Sekret `APK_KLUCZ` (keystore PKCS12 w base64) daje stały podpis i plik `Suplus.
 bez niego używane jest to samo hasło co w SuplikWearOS, więc możesz użyć tego samego klucza. Dopóki sekretu nie ma, wydania są oznaczone
 jako „Pre-release” i mają tylko `Suplus-test.apk`. Zachowaj kopię klucza: bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji.
 
-Aplikacja szuka nowych wersji w wydaniach tego repozytorium, więc aktualizacje z tabletu zadziałają dopiero, gdy będzie ono publiczne.
+Aplikacja szuka nowych wersji w wydaniach tego repozytorium. Przed każdym wydaniem Actions sprawdza na emulatorze, czy aktualizacja bez pytania działa.
 
 Baner odświeża `python3 narzedzia/baner.py`: wstawia aktualny zrzut ekranu głównego do `grafiki/baner-wzor.png`.
 

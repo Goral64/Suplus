@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val wersja = "0.1.1"                                         // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
+val wersja = "0.1.2"                                         // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
 
 fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -16,8 +16,9 @@ android {
         applicationId = "io.github.lector81.suplus"
         minSdk = 26
         targetSdk = 35
-        versionCode = numer(wersja)
-        versionName = wersja
+        val v = findProperty("wersjaProbna") as String? ?: wersja   // -PwersjaProbna: plik do proby aktualizacji
+        versionCode = numer(v)
+        versionName = v
         buildConfigField("String", "REPO", "\"Lector81/Suplus\"")
         buildConfigField("String", "PLIK", "\"Suplus.apk\"")    // plik wydania, ktory pobiera aktualizacja
     }

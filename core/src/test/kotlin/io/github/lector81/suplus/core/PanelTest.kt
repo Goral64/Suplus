@@ -36,6 +36,13 @@ class PanelTest {
     }
 
     @Test
+    fun nocnaInstalacja() {
+        assertTrue(nightInstallTime(3 * 60, 600, false))
+        assertTrue(!nightInstallTime(3 * 60, 599, false) && !nightInstallTime(3 * 60, 9999, true))
+        assertTrue(!nightInstallTime(119, 9999, false) && !nightInstallTime(300, 9999, false))
+    }
+
+    @Test
     fun wersje() {
         assertTrue(compareVersions("v1.10.0", "1.9.0") > 0)
         assertEquals(0, compareVersions("0.1", "0.1.0"))

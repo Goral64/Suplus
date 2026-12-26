@@ -42,6 +42,7 @@ data class Settings(
     val autostart: Boolean = false,
 
     val checkUpdates: Boolean = true,
+    val autoInstall: Boolean = false,                        // nowe wersje instaluja sie same w nocy (Android 12+)
 ) {
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
@@ -88,6 +89,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
             putBoolean("upd", s.checkUpdates)
+            putBoolean("inst", s.autoInstall)
         }
         state.value = s
     }
@@ -102,6 +104,10 @@ class SettingsStore(context: Context) : PinStore {
 
     override fun get(host: String): String? = prefs.getString("pin:$host", null)
     override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
+    /** Panel ma sie otworzyc po podmianie na nowa wersje (jednorazowo). */
+    fun markReopen(on: Boolean) = prefs.edit(commit = true) { putBoolean("reopen", on) }
+    fun takeReopen(): Boolean = prefs.getBoolean("reopen", false).also { if (it) markReopen(false) }
+
     fun forgetCertificate(host: String) = prefs.edit { remove("pin:$host") }
 
     @Synchronized
@@ -141,6 +147,7 @@ class SettingsStore(context: Context) : PinStore {
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
             checkUpdates = prefs.getBoolean("upd", d.checkUpdates),
+            autoInstall = prefs.getBoolean("inst", d.autoInstall),
         )
     }
 }

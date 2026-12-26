@@ -72,6 +72,9 @@ class OpenWarn {
 /** Cisza nocna w minutach od polnocy; moze przechodzic przez polnoc. Rowne godziny = brak ciszy. */
 fun inQuiet(now: Int, from: Int, to: Int): Boolean = if (from <= to) now in from until to else now >= from || now < to
 
+/** Nocna instalacja nowej wersji: miedzy 2:00 a 5:00, po 10 minutach bez dotyku i nigdy w trakcie ostrzezenia o otwarciu. */
+fun nightInstallTime(minuteOfDay: Int, idleSec: Long, warning: Boolean): Boolean = inQuiet(minuteOfDay, 2 * 60, 5 * 60) && idleSec >= 600 && !warning
+
 fun sinceText(minutes: Long): String = if (minutes < 60) "od $minutes min" else "od ${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')} min"
 
 /** Dodatnia, gdy a jest nowsza niz b; 1.10.0 > 1.9.0 */

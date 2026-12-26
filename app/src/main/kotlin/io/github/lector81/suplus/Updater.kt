@@ -1,8 +1,14 @@
 package io.github.lector81.suplus
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.util.Log
+import androidx.core.content.IntentCompat
+import androidx.core.content.pm.PackageInfoCompat
 import io.github.lector81.suplus.core.compareVersions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +35,7 @@ sealed interface UpdateState {
  * Nowe wersje z wydan na GitHubie. Android instaluje aktualizacje tylko wtedy, gdy plik jest podpisany tym samym kluczem co dzialajaca
  * aplikacja, wiec podmieniony plik zostanie odrzucony.
  */
-class Updater(private val context: Context, private val scope: CoroutineScope) {
+class Updater(private val context: Context, private val store: SettingsStore, private val scope: CoroutineScope) {
     private val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val flow: StateFlow<UpdateState> get() = state
 
@@ -53,21 +59,79 @@ class Updater(private val context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    fun install() {
-        val r = found ?: return check()
+    /** silent = nocna instalacja: jesli Android i tak chce potwierdzenia, nie pokazuje okna, tylko zostawia "Dostepna aktualizacja". */
+    fun install(silent: Boolean = false) {
+        val r = found ?: return check(silent)
         if (busy) return
         state.value = UpdateState.Downloading(r.version, 0)
         scope.launch {
-            state.value = try {
-                val file = withContext(Dispatchers.IO) { download(r) }
-                val uri = FileProvider.getUriForFile(context, context.packageName + ".pliki", file)
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                UpdateState.Available(r.version)
+            try {
+                withContext(Dispatchers.IO) { commit(download(r), silent) }
             } catch (e: Exception) {
-                UpdateState.Failed("Nie udało się pobrać aktualizacji.")
+                Log.w("Suplus", "aktualizacja", e)
+                state.value = if (silent) UpdateState.Available(r.version) else UpdateState.Failed("Nie udało się pobrać aktualizacji.")
+            }
+        }
+    }
+
+    /** Przekazuje plik systemowi. Podpis sprawdza Android: plik z innym kluczem zostanie odrzucony. */
+    fun commit(file: File, silent: Boolean) {
+        val pm = context.packageManager
+        val info = pm.getPackageArchiveInfo(file.path, 0) ?: throw IOException("uszkodzony plik")
+        val mine = pm.getPackageInfo(context.packageName, 0)
+        if (info.packageName != context.packageName || PackageInfoCompat.getLongVersionCode(info) <= PackageInfoCompat.getLongVersionCode(mine))
+            throw IOException("to nie jest nowsza wersja tej aplikacji")
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val installer = pm.packageInstaller
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
+        val id = installer.createSession(params)
+        try {
+            installer.openSession(id).use { s ->
+                s.openWrite("Suplus.apk", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    s.fsync(out)
+                }
+                store.markReopen(true)
+                val i = Intent(context, InstallReceiver::class.java).putExtra(InstallReceiver.SILENT, silent)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                s.commit(PendingIntent.getBroadcast(context, id, i, flags).intentSender)
+            }
+        } catch (e: Exception) {
+            store.markReopen(false)
+            runCatching { installer.abandonSession(id) }
+            throw e
+        }
+    }
+
+    /** Odpowiedz systemu. Po udanej instalacji Android zamyka stara wersje, wiec tu trafiaja glownie pytania i bledy. */
+    fun result(status: Int, confirm: Intent?, silent: Boolean) {
+        val version = found?.version
+        val back = if (version != null) UpdateState.Available(version) else UpdateState.Idle
+        when (status) {
+            PackageInstaller.STATUS_SUCCESS -> Unit
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                state.value = back
+                if (silent || confirm == null) {
+                    store.markReopen(false)
+                    context.packageManager.packageInstaller.run { mySessions.forEach { runCatching { abandonSession(it.sessionId) } } }
+                } else context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {         // rezygnacja w oknie systemu
+                store.markReopen(false)
+                state.value = back
+            }
+
+            else -> {
+                store.markReopen(false)
+                state.value = when {
+                    silent -> back
+                    status == PackageInstaller.STATUS_FAILURE_STORAGE -> UpdateState.Failed("Za mało miejsca na tablecie.")
+                    status == PackageInstaller.STATUS_FAILURE_CONFLICT -> UpdateState.Failed("Plik ma inny podpis niż ta aplikacja.")
+                    else -> UpdateState.Failed("Android odrzucił instalację (kod $status).")
+                }
             }
         }
     }
@@ -123,5 +187,16 @@ class Updater(private val context: Context, private val scope: CoroutineScope) {
         } finally {
             c.disconnect()
         }
+    }
+}
+
+class InstallReceiver : BroadcastReceiver() {
+    companion object { const val SILENT = "silent" }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        Log.i("Suplus", "instalacja: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""}")
+        val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+        (context.applicationContext as SuplusApp).panel.updater.result(status, confirm, intent.getBooleanExtra(SILENT, false))
     }
 }

@@ -76,6 +76,7 @@ class EkranyTest {
         override fun checkUpdate() = Unit
         override fun installUpdate() = Unit
         override fun allowAutostart() = Unit
+        override fun allowInstall() = Unit
     }
     private val state = UiState(
         settings = Settings(

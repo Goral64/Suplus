@@ -20,6 +20,7 @@ import io.github.lector81.suplus.core.TlsConnector
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.cleanHost
 import io.github.lector81.suplus.core.inQuiet
+import io.github.lector81.suplus.core.nightInstallTime
 import io.github.lector81.suplus.core.sinceText
 import io.github.lector81.suplus.core.viewOf
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +60,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store = SettingsStore(app)
     val settings get() = store.flow
-    val updater = Updater(app, scope)
+    val updater = Updater(app, store, scope)
     private val sound = Sound()
 
     private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
@@ -92,6 +93,9 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         listener = this,
     )
 
+    /** Ostatni dotyk ekranu (elapsedRealtime). */
+    var lastTouch = SystemClock.elapsedRealtime()
+
     private var ticker: Job? = null
     private var stopping: Job? = null
     private val openWarn = OpenWarn()
@@ -111,12 +115,21 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         client.start()
         if (ticker == null) ticker = scope.launch {
             var checked = 0L
+            var tried = 0L
             while (true) {
                 warnTick()
                 val now = SystemClock.elapsedRealtime()
                 if (settings.value.checkUpdates && settings.value.setupDone && (checked == 0L || now - checked > 6 * 3600_000L)) {
                     checked = now
                     if (updater.flow.value !is UpdateState.Available) updater.check(quiet = true)
+                }
+                val t = LocalTime.now()
+                if (settings.value.autoInstall && Build.VERSION.SDK_INT >= 31 && updater.flow.value is UpdateState.Available &&
+                    (tried == 0L || now - tried > 12 * 3600_000L) &&
+                    nightInstallTime(t.hour * 60 + t.minute, (now - lastTouch) / 1000, warnings.value.isNotEmpty())
+                ) {
+                    tried = now                               // jedna proba na noc
+                    updater.install(silent = true)
                 }
                 delay(1000)
             }

@@ -75,6 +75,8 @@ data class UiState(
     val blackout: Boolean = false,
     val version: String = "",
     val canAutostart: Boolean = false,
+    val canAutoInstall: Boolean = true,
+    val installAllowed: Boolean = true,
 )
 
 interface Actions {
@@ -89,6 +91,7 @@ interface Actions {
     fun checkUpdate()
     fun installUpdate()
     fun allowAutostart()
+    fun allowInstall()
 }
 
 /** Pytanie na srodku ekranu. */
