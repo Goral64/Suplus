@@ -70,13 +70,15 @@ class StartTest {
         shadowOf(rule.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         rule.runOnUiThread {
             panel.store.update { it.copy(wakeWord = true) }
+            panel.front(true)
             assertTrue("nasluch na ekranie", panel.listeningForWakeWord)
             panel.front(false)
             assertTrue("mikrofon zwolniony", !panel.listeningForWakeWord)
             panel.front(true)
             assertTrue("nasluch po powrocie", panel.listeningForWakeWord)
             panel.store.update { it.copy(wakeWord = false) }
-            assertTrue("wylaczony w ustawieniach", !panel.listeningForWakeWord)
         }
+        rule.waitForIdle()
+        rule.runOnUiThread { assertTrue("wylaczony w ustawieniach", !panel.listeningForWakeWord) }
     }
 }
