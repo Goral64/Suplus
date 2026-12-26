@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as SystemSettings
@@ -73,8 +72,7 @@ class MainActivity : ComponentActivity() {
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
-                    canAutostart = SystemSettings.canDrawOverlays(this), canAutoInstall = Build.VERSION.SDK_INT >= 31,
-                    installAllowed = packageManager.canRequestPackageInstalls(),
+                    canAutostart = SystemSettings.canDrawOverlays(this),
                 ),
                 actions,
             )
@@ -92,11 +90,6 @@ class MainActivity : ComponentActivity() {
         override fun testSound() = panel.testSound()
         override fun checkUpdate() = panel.updater.check()
         override fun installUpdate() = panel.updater.install()
-        override fun allowInstall() {
-            val i = Intent(SystemSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
-            runCatching { startActivity(i) }.onFailure { panel.say("Włącz w ustawieniach Androida: instalowanie nieznanych aplikacji.") }
-        }
-
         override fun allowAutostart() {
             // Android pozwala otworzyc aplikacje po starcie tylko z tym uprawnieniem
             val i = Intent(SystemSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
@@ -130,7 +123,6 @@ class MainActivity : ComponentActivity() {
             MotionEvent.ACTION_DOWN -> {
                 swallow = dimmed
                 touched()
-                panel.lastTouch = lastTouch
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {

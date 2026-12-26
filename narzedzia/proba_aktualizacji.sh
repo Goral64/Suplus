@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prawdziwa aktualizacja na emulatorze: stara wersja sama instaluje nowa bez zadnego dotkniecia i wraca na ekran.
+# Prawdziwa aktualizacja na emulatorze: bez zgody uzytkownika nic sie nie instaluje, po zgodzie nowa wersja sie instaluje i panel wraca na ekran.
 # Uzycie: narzedzia/proba_aktualizacji.sh stara.apk nowa.apk   (wersje debug, nowa ma numer 9.9.9)
 P=io.github.lector81.suplus.debug
 wersja() { adb shell dumpsys package $P | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r'; }
@@ -17,7 +17,14 @@ adb shell run-as $P mkdir -p files
 adb shell run-as $P cp /data/local/tmp/nowa.apk files/nowa.apk
 adb logcat -c
 adb shell am broadcast -n $P/io.github.lector81.suplus.ProbaReceiver
+okno() { adb shell uiautomator dump /sdcard/o.xml >/dev/null 2>&1; adb exec-out cat /sdcard/o.xml | tr '>' '\n' | grep -E 'text="(Update|UPDATE|Install|INSTALL)"' | head -1; }
+i=0; W=""; while [ $i -lt 20 ] && [ -z "$W" ]; do sleep 2; W=$(okno); i=$((i+1)); done
+[ -n "$W" ] || koniec "Android nie zapytal o zgode"
+sleep 20
+case "$(wersja)" in 9.9.9*) koniec "wersja zainstalowala sie bez zgody";; esac
+echo "OK czeka na zgode, nadal: $(wersja)"
+adb shell input tap $(echo "$W" | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 i=0; while [ $i -lt 60 ]; do case "$(wersja)" in 9.9.9*) break;; esac; i=$((i+1)); sleep 2; done
-case "$(wersja)" in 9.9.9*) echo "OK zainstalowana bez pytania: $(wersja)";; *) koniec "nowa wersja sie nie zainstalowala";; esac
+case "$(wersja)" in 9.9.9*) echo "OK po zgodzie: $(wersja)";; *) koniec "nowa wersja sie nie zainstalowala";; esac
 i=0; while [ $i -lt 20 ]; do widac && { sleep 3; widac && echo "OK panel wrocil na ekran"; adb exec-out screencap -p > proba.png; exit 0; }; i=$((i+1)); sleep 2; done
 koniec "panel nie wrocil na ekran po aktualizacji"

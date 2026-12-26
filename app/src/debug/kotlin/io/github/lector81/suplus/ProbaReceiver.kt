@@ -6,10 +6,10 @@ import android.content.Intent
 import android.util.Log
 import java.io.File
 
-/** Instaluje files/nowa.apk tak, jak robi to nocna aktualizacja. */
+/** Instaluje files/nowa.apk tak samo jak przycisk Aktualizuj. */
 class ProbaReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        runCatching { (context.applicationContext as SuplusApp).panel.updater.commit(File(context.filesDir, "nowa.apk"), silent = true) }
+        runCatching { (context.applicationContext as SuplusApp).panel.updater.commit(File(context.filesDir, "nowa.apk")) }
             .onFailure { Log.e("Suplus", "proba", it) }
     }
 }

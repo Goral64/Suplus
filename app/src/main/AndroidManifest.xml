@@ -6,9 +6,8 @@
     <!-- start po wlaczeniu tabletu (opcja) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- instalacja nowej wersji: po potwierdzeniu na ekranie albo (opcja, Android 12+) bez pytania w nocy -->
+    <!-- instalacja nowej wersji: po potwierdzeniu na ekranie -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
 

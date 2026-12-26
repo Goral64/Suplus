@@ -59,23 +59,23 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
         }
     }
 
-    /** silent = nocna instalacja: jesli Android i tak chce potwierdzenia, nie pokazuje okna, tylko zostawia "Dostepna aktualizacja". */
-    fun install(silent: Boolean = false) {
-        val r = found ?: return check(silent)
+    /** Pobiera nowa wersje i prosi Androida o instalacje. Zgode zawsze daje uzytkownik w oknie systemu. */
+    fun install() {
+        val r = found ?: return check()
         if (busy) return
         state.value = UpdateState.Downloading(r.version, 0)
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { commit(download(r), silent) }
+                withContext(Dispatchers.IO) { commit(download(r)) }
             } catch (e: Exception) {
                 Log.w("Suplus", "aktualizacja", e)
-                state.value = if (silent) UpdateState.Available(r.version) else UpdateState.Failed("Nie udało się pobrać aktualizacji.")
+                state.value = UpdateState.Failed("Nie udało się pobrać aktualizacji.")
             }
         }
     }
 
     /** Przekazuje plik systemowi. Podpis sprawdza Android: plik z innym kluczem zostanie odrzucony. */
-    fun commit(file: File, silent: Boolean) {
+    fun commit(file: File) {
         val pm = context.packageManager
         val info = pm.getPackageArchiveInfo(file.path, 0) ?: throw IOException("uszkodzony plik")
         val mine = pm.getPackageInfo(context.packageName, 0)
@@ -83,7 +83,7 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
             throw IOException("to nie jest nowsza wersja tej aplikacji")
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
         val installer = pm.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val id = installer.createSession(params)
@@ -94,7 +94,7 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
                     s.fsync(out)
                 }
                 store.markReopen(true)
-                val i = Intent(context, InstallReceiver::class.java).putExtra(InstallReceiver.SILENT, silent)
+                val i = Intent(context, InstallReceiver::class.java)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 s.commit(PendingIntent.getBroadcast(context, id, i, flags).intentSender)
             }
@@ -106,17 +106,14 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
     }
 
     /** Odpowiedz systemu. Po udanej instalacji Android zamyka stara wersje, wiec tu trafiaja glownie pytania i bledy. */
-    fun result(status: Int, confirm: Intent?, silent: Boolean) {
+    fun result(status: Int, confirm: Intent?) {
         val version = found?.version
         val back = if (version != null) UpdateState.Available(version) else UpdateState.Idle
         when (status) {
             PackageInstaller.STATUS_SUCCESS -> Unit
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 state.value = back
-                if (silent || confirm == null) {
-                    store.markReopen(false)
-                    context.packageManager.packageInstaller.run { mySessions.forEach { runCatching { abandonSession(it.sessionId) } } }
-                } else context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (confirm != null) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else store.markReopen(false)
             }
 
             PackageInstaller.STATUS_FAILURE_ABORTED -> {         // rezygnacja w oknie systemu
@@ -127,7 +124,6 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
             else -> {
                 store.markReopen(false)
                 state.value = when {
-                    silent -> back
                     status == PackageInstaller.STATUS_FAILURE_STORAGE -> UpdateState.Failed("Za mało miejsca na tablecie.")
                     status == PackageInstaller.STATUS_FAILURE_CONFLICT -> UpdateState.Failed("Plik ma inny podpis niż ta aplikacja.")
                     else -> UpdateState.Failed("Android odrzucił instalację (kod $status).")
@@ -191,12 +187,10 @@ class Updater(private val context: Context, private val store: SettingsStore, pr
 }
 
 class InstallReceiver : BroadcastReceiver() {
-    companion object { const val SILENT = "silent" }
-
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         Log.i("Suplus", "instalacja: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""}")
         val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
-        (context.applicationContext as SuplusApp).panel.updater.result(status, confirm, intent.getBooleanExtra(SILENT, false))
+        (context.applicationContext as SuplusApp).panel.updater.result(status, confirm)
     }
 }
