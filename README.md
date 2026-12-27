@@ -17,7 +17,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Ekran główny i zakładki** według rodzaju kanału (Bramy, Rolety, Klimat, Światło, Włączniki, Czujniki, Inne) albo według lokalizacji z SUPLA Cloud.
 - **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (pasek albo okno z roletą, którą przesuwasz palcem,
   góra / stop / dół, zamknij wszystkie), termostaty (co 0,5°, z informacją, czy grzeją, chłodzą, czy czekają), światła z jasnością i kolorem,
-  włączniki i zawory (po zalaniu panel zaworu nie otworzy).
+  włączniki i zawory (po zalaniu panel ostrzega i pyta przed otwarciem zaworu).
 - **Dotyk, pilot i klawiatura:** na telewizorze z Androidem wybrany element ma białą obwódkę.
 - **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
 - **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.

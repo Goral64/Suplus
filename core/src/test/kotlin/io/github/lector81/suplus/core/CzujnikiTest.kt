@@ -208,7 +208,7 @@ class CzujnikiTest {
     }
 
     @Test
-    fun zaworPoZalaniuSieNieOtwiera() {
+    fun zaworPoZalaniuPytaPrzedOtwarciem() {
         fun valve(closed: Int, flags: Int, func: Int = 500) = SuplaChannel(1, func, true, value = closed.toLong() or (flags.toLong() shl 8), caption = "Woda")
         for (op in listOf(Op.A, Op.HOLD)) {
             assertEquals(0, decide(valve(1, 1), false, op).action)
@@ -217,12 +217,17 @@ class CzujnikiTest {
             assertEquals(Action.OPEN, decide(valve(1, 0), false, op).action)
             assertEquals(Action.OPEN, decide(valve(1, 4), false, op).action)
         }
+        // po potwierdzeniu ostrzezenia otwiera tylko jawne polecenie, nigdy przelaczenie
+        for (f in 0..7) assertEquals(Action.OPEN, decide(valve(1, f), false, Op.A, sure = true).action)
+        for (f in 1..3) assertEquals(0, decide(valve(1, f), false, Op.HOLD, sure = true).action)
         for (f in 0..7) assertEquals(Action.CLOSE, decide(valve(0, f), false, Op.HOLD).action)
         for (f in 0..7) assertEquals(Action.CLOSE, decide(valve(1, f), false, Op.B).action)
         assertEquals(listOf("Zalanie", "Zamknięty ręcznie", "Problem z silnikiem", ""), listOf(3, 2, 4, 0).map { valveAlert(valve(1, it)).text })
         assertEquals(ValveAlert.NONE, valveAlert(valve(0, 3)))
         fun say(t: String, v: SuplaChannel) = VoiceParser(viewsOf(listOf(v), emptySet())).parse(t)
-        assertTrue(say("otwórz zawór woda", valve(1, 1)) is VoiceReply.Unknown)
+        val flood = say("otwórz zawór woda", valve(1, 1)) as VoiceReply.Confirm
+        assertTrue("zalania" in flood.question)
+        assertEquals(listOf(VoiceCommand(Op.A, 1, 1)), flood.commands)
         assertTrue(say("otwórz zawór woda", valve(1, 0)) is VoiceReply.Confirm)
         assertTrue(say("zamknij zawór woda", valve(0, 1)) is VoiceReply.Confirm)
     }

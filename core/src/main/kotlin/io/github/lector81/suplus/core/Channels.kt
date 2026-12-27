@@ -181,11 +181,19 @@ fun valveAlert(c: SuplaChannel): ValveAlert {
     }
 }
 
-/** Powod, dla ktorego nie wolno teraz otworzyc zaworu; pusty = wolno. */
+/** Powod, dla ktorego nie otwieramy zaworu bez potwierdzenia ostrzezenia; pusty = mozna. */
 fun valveBlock(a: ValveAlert): String = when (a) {
-    ValveAlert.FLOOD -> "zamknięty przez zalanie, panel go nie otworzy"
-    ValveAlert.MANUAL -> "zamknięty ręcznie, panel go nie otworzy"
+    ValveAlert.FLOOD -> "zamknięty przez zalanie, nic nie wysłano"
+    ValveAlert.MANUAL -> "zamknięty ręcznie, nic nie wysłano"
     else -> ""
+}
+
+/** Ostrzezenie przed otwarciem zaworu, pokazywane razem z pytaniem; puste = bez ostrzezenia. */
+fun valveWarning(a: ValveAlert): String = when (a) {
+    ValveAlert.NONE -> ""
+    ValveAlert.FLOOD -> "Zawór zamknął się z powodu zalania. Najpierw sprawdź, czy wyciek jest usunięty. Otwarcie skasuje alarm."
+    ValveAlert.MANUAL -> "Zawór zamknięto ręcznie. Najpierw sprawdź, czy powodem nie było zalanie."
+    ValveAlert.MOTOR -> "Zawór zgłasza problem z silnikiem i może nie otworzyć się do końca. Sprawdź, czy nic go nie blokuje."
 }
 
 fun gateState(c: SuplaChannel, invert: Boolean): Gate {
@@ -390,7 +398,8 @@ fun eventOf(c: SuplaChannel, invert: Boolean): Event {
 /** Akcja do wyslania (id > 0) albo powod, dla ktorego nic nie wolno wyslac. */
 data class Decision(val action: Int, val why: String = "")
 
-fun decide(c: SuplaChannel, invert: Boolean, op: Op): Decision {
+/** sure = uzytkownik potwierdzil ostrzezenie o zaworze. Bez tego zawor zamkniety przez zalanie sie nie otworzy, takze gdy stan zmienil sie tuz przed dotknieciem. */
+fun decide(c: SuplaChannel, invert: Boolean, op: Op, sure: Boolean = false): Decision {
     val k = kindOf(c.func)
     if (k == Kind.READONLY) return Decision(0, "tego kanału nie można sterować")
     if (!c.online) return Decision(0, "urządzenie offline")
@@ -424,7 +433,7 @@ fun decide(c: SuplaChannel, invert: Boolean, op: Op): Decision {
             Kind.SHUTTER -> Decision(if (op == Op.HOLD) Action.STEP_BY_STEP else if (op == Op.A) Action.REVEAL else Action.SHUT)
             Kind.VALVE -> {
                 val open = if (op == Op.HOLD) c.byte(0) != 0 else op == Op.A
-                val why = if (open) valveBlock(valveAlert(c)) else ""   // zamknac wolno zawsze
+                val why = if (open && !(sure && op == Op.A)) valveBlock(valveAlert(c)) else ""   // zamknac wolno zawsze
                 if (why.isNotEmpty()) Decision(0, why) else Decision(if (open) Action.OPEN else Action.CLOSE)
             }
 

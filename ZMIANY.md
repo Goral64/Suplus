@@ -10,7 +10,7 @@
 - **Licznik energii** pokazuje moc, napięcie i prąd, a przy trzech fazach każdą fazę osobno.
 - **Światła:** okno z jasnością, barwą bieli i kolorem (przycisk na kafelku albo przytrzymanie).
 - **Pilot i klawiatura:** biała obwódka pokazuje wybrany element. Rolety i suwaki: OK, strzałki, OK. Wstecz zamyka okna i wraca na ekran główny.
-- **Zawory:** widać zalanie, ręczne zamknięcie i problem z silnikiem. Po zalaniu i ręcznym zamknięciu panel nie otworzy zaworu.
+- **Zawory:** widać zalanie, ręczne zamknięcie i problem z silnikiem. Przed otwarciem takiego zaworu panel ostrzega i pyta o potwierdzenie.
 - Przy „Odwróć czujnik” jest podpowiedź o ustawieniu w SUPLA Cloud.
 
 ## 0.2.1

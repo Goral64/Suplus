@@ -47,6 +47,7 @@ import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.Section
 import io.github.lector81.suplus.core.Tone
 import io.github.lector81.suplus.core.ValveAlert
+import io.github.lector81.suplus.core.valveWarning
 import io.github.lector81.suplus.core.fmt
 import io.github.lector81.suplus.core.isPower
 import io.github.lector81.suplus.core.phaseText
@@ -288,7 +289,11 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
     val open = if (light != null) ({ env.lamp(v.id) }) else null
     val shape = RoundedCornerShape((if (big) 16 else 12).dp)
     val base = Modifier.fillMaxWidth().ring(shape).clip(shape).background(back).frame(color, if (big) 16 else 12)
-        .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = open) { env.actions.send(Op.HOLD, v.id) }
+        .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = open) {
+            val warning = if (on) "" else valveWarning(v.valve)
+            if (warning.isEmpty()) env.actions.send(Op.HOLD, v.id)
+            else env.ask(Question("Otworzyć: ${v.name}?", warning, "Otwórz") { env.actions.send(Op.A, v.id, 1) })
+        }
     val name = if (v.online) C.Fg else C.Mut
     val lampButton: @Composable () -> Unit = {
         if (open != null) Btn(open, Modifier.size(36.dp), icon = Icons.Sliders, iconSize = 18, label = "ustaw światło: ${v.name}", bg = glow ?: C.Btn, fg = if (glow != null && glow.luminance() > 0.35f) C.Bg else C.Fg, shape = CircleShape, pad = PaddingValues(0.dp))

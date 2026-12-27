@@ -252,7 +252,7 @@ class SuplaClient(
     private fun command(s: SuplaSession, q: Ev.Command) {
         val c = s.find(q.id) ?: return listener.onMessage("Kanał: niedostępny")
         val name = c.caption.ifBlank { funcName(c.func) }
-        val d = decide(c, inverted(c.id), q.op)
+        val d = decide(c, inverted(c.id), q.op, sure = q.param == 1)
         if (d.action == 0) return listener.onMessage("$name: ${d.why}")
         val done = when (q.op) {
             Op.SET -> {

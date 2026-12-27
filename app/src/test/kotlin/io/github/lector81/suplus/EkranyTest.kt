@@ -180,6 +180,16 @@ class EkranyTest {
         shot("ekran-zawory")
         rule.onNodeWithText("Zalanie").assertIsDisplayed()
         rule.onNodeWithText("Otwarty").assertIsDisplayed()
+        rule.onNodeWithText("Zawór gazu").performClick()                          // zamkniecie: bez pytania
+        assertEquals(listOf("HOLD 35 0"), sent)
+        rule.onNodeWithText("Zawór ogrodu").performClick()                        // po zalaniu: ostrzezenie i pytanie
+        shot("okno-zaworu")
+        assertEquals(1, sent.size)
+        rule.onNodeWithText("Anuluj").performClick()
+        assertEquals(1, sent.size)
+        rule.onNodeWithText("Zawór ogrodu").performClick()
+        rule.onNodeWithText("Otwórz").performClick()
+        assertEquals("A 34 1", sent.last())
     }
 
     @Test
