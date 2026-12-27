@@ -245,7 +245,7 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions, details: (Int
         }
         Btn({ step(5) }, Modifier.size(button.dp), "+", label = "cieplej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
     }
-    PartLine(v, tight, details)
+    PartLine(v, width, details)
 }
 
 @Composable

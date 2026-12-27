@@ -280,12 +280,15 @@ class EkranyTest {
     fun przypisaneTermostat() {
         show(linkedUi, Tab.CLIMATE)
         rule.onNodeWithText("podrzędny: Salon").assertIsDisplayed()
-        rule.onNodeWithText("Podłoga 27,5°").assertIsDisplayed()
-        rule.onNodeWithText("Okno otwarte").assertIsDisplayed()
+        // cztery podpisy to juz dwie linie: zostaja ikony i temperatura; dwa krotkie sie mieszcza
+        rule.onNodeWithText("Okno otwarte").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Okno – kuchnia: otwarte").assertExists()
+        rule.onNodeWithText("27,5°").assertIsDisplayed()
+        rule.onNodeWithText("Okno").assertIsDisplayed()
         rule.onNodeWithContentDescription("Piec gazowy: nie pracuje").assertExists()
         rule.onNodeWithContentDescription("Pompa górna: offline").assertExists()
         shot("ekran-przypisane-klimat")
-        rule.onNodeWithText("Podłoga 27,5°").performClick()
+        rule.onNodeWithText("27,5°").performClick()
         rule.onNodeWithText("Termometr główny").assertIsDisplayed()
         shot("okno-przypisane")
         rule.onNodeWithText("Zamknij").performClick()

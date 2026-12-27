@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +30,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.core.ChannelView
@@ -85,30 +88,46 @@ internal fun PartIcons(v: ChannelView, open: (Int) -> Unit) {
     ) { for (p in v.parts) PartIcon(p) }
 }
 
-/** Dolna linia termostatu: pompa, zrodlo ciepla, dodatkowy termometr i czujnik. Termometr glowny jest juz na kafelku. */
+/** Podpis ikony. less: 0 = pelny, 1 = tylko temperatura, 2 = sama ikona. */
+private fun caption(p: Part, less: Int): String? {
+    val temp = p.temp?.let { fmt("%.1f°", it) }
+    return when {
+        less == 2 -> null
+        less == 1 -> temp
+        p.role == PartRole.SOURCE -> null
+        p.role == PartRole.AUX -> "${p.label} ${temp ?: "--"}"
+        p.role == PartRole.SENSOR && p.online -> "${p.label} ${p.state.lowercase()}"
+        else -> p.label
+    }
+}
+
+/**
+ * Dolna linia termostatu: pompa, zrodlo ciepla, dodatkowy termometr i czujnik. Termometr glowny jest juz na kafelku.
+ * Gdy podpisy nie mieszcza sie w jednej linii, zostaja temperatury, a jesli i one sa za dlugie - same ikony.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PartLine(v: ChannelView, tight: Boolean, open: (Int) -> Unit) {
+internal fun PartLine(v: ChannelView, width: Int, open: (Int) -> Unit) {
     val parts = v.parts.filter { it.role != PartRole.MAIN }
     if (parts.isEmpty()) return
     val shape = RoundedCornerShape(8.dp)
+    val style = T.s16.copy(fontSize = 14.sp)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val texts = remember(parts, width, density) {
+        fun long(less: Int) = parts.sumOf { p -> 20.0 + (caption(p, less)?.let { 5 + with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp().value.toDouble() } } ?: 0.0) } + (parts.size - 1) * 16 + 6
+        val less = (0..1).firstOrNull { long(it) <= width } ?: 2
+        parts.map { caption(it, less) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
         FlowRow(
             Modifier.fillMaxWidth().ring(shape).clip(shape).clickable(onClickLabel = "szczegóły: ${v.name}") { open(v.id) }.padding(vertical = 6.dp, horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (tight) 10.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            for (p in parts) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for ((p, text) in parts.zip(texts)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 PartIcon(p, 18)
-                val temp = p.temp?.let { fmt("%.1f°", it) }
-                val text = when {
-                    tight -> temp
-                    p.role == PartRole.SOURCE -> null
-                    p.role == PartRole.AUX -> "${p.label} ${temp ?: "--"}"
-                    p.role == PartRole.SENSOR && p.online -> "${p.label} ${p.state.lowercase()}"
-                    else -> p.label
-                }
-                if (text != null) Txt(text, T.s16.copy(fontSize = 14.sp), if (p.active) partColor(p) else if (p.role == PartRole.AUX && p.online) C.Fg else C.Mut, lines = 1)
+                if (text != null) Txt(text, style, if (p.active) partColor(p) else if (p.role == PartRole.AUX && p.online) C.Fg else C.Mut, lines = 1)
             }
         }
     }
