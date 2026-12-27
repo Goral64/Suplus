@@ -70,7 +70,9 @@ import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.HvacMode
+import io.github.lector81.suplus.core.Group
 import io.github.lector81.suplus.core.Room
+import io.github.lector81.suplus.core.Scene
 import io.github.lector81.suplus.core.Tab
 import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.core.channelsFor
@@ -99,6 +101,9 @@ data class UiState(
     val canAutostart: Boolean = false,
     val weather: Weather? = null,
     val cities: CitySearch = CitySearch.Idle,
+    val scenes: List<Scene> = emptyList(),
+    val groups: List<Group> = emptyList(),
+    val asleep: Boolean = false,                             // ekran przygaszony: pora na wygaszacz
 )
 
 interface Actions {
@@ -118,17 +123,19 @@ interface Actions {
     fun installUpdate()
     fun allowAutostart()
     fun findCity(name: String)
+    fun group(op: Op, id: Int, param: Int = 0)
+    fun scene(id: Int, run: Boolean)
 }
 
 /** Pytanie na srodku ekranu. */
 class Question(val title: String, val text: String, val yes: String = "Tak", val action: () -> Unit)
 
-private val DAYS = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
-private val MONTHS = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
+internal val DAYS = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
+internal val MONTHS = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
 
 private val ICONS = mapOf(
     Tab.HOME to { Icons.Home }, Tab.GATES to { Icons.Garage }, Tab.SHUTTERS to { Icons.Blind }, Tab.CLIMATE to { Icons.Thermo },
-    Tab.LIGHTS to { Icons.Bulb }, Tab.POWER to { Icons.Plug }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.PANEL to { Icons.Gear },
+    Tab.LIGHTS to { Icons.Bulb }, Tab.POWER to { Icons.Plug }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.SCENES to { Icons.Play }, Tab.GROUPS to { Icons.Layers }, Tab.PANEL to { Icons.Gear },
 )
 
 @Composable
@@ -137,6 +144,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
     var room by rememberSaveable { mutableStateOf(startRoom) }
     var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
     var thermostat by remember { mutableStateOf<Int?>(null) }   // wybor trybu: ID termostatu
+    var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
     var question by remember { mutableStateOf<Question?>(null) }
 
     // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
@@ -146,7 +154,11 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f))) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val byRoom = ui.settings.byLocation
-                val tabs = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, ui.settings.hidden) }
+                val scenes = ui.scenes.isNotEmpty()
+                val groups = ui.groups.isNotEmpty()
+                val tabs = remember(ui.channels, ui.settings.hidden, byRoom, scenes, groups) {
+                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, ui.settings.hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups })
+                }
                 val rooms = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) roomsOf(ui.channels, ui.settings.hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
@@ -174,7 +186,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                         }
                         Spacer(Modifier.height(18.dp))
                         key(tab, room) {
-                            if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage) { question = it }
+                            if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage, { picking = true }) { question = it }
+                            else if (tab == Tab.SCENES) ScenesPage(ui, actions)
+                            else if (tab == Tab.GROUPS) GroupsPage(ui, actions) { question = it }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
                                 val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden, ui.settings.order) {
@@ -194,6 +208,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 Toast(ui.message)
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
+                if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
                     if (v != null && v.online) ModeBox(v, actions) { thermostat = null } else thermostat = null
@@ -205,6 +220,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
             }
+            if (ui.asleep && ui.settings.saver > 0 && ui.warnings.isEmpty()) Saver(ui)
             if (ui.blackout) Box(Modifier.fillMaxSize().background(Color.Black))
         }
     }
@@ -212,12 +228,12 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
 
 @Composable
 private fun SideBar(tab: Tab, visible: Set<Tab>, rooms: List<Room>, room: Int, channels: List<ChannelView>, onTab: (Tab, Int) -> Unit) {
-    val high = if (visible.size + rooms.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
+    val high = if (visible.size + rooms.size > 10) 58 else if (visible.size + rooms.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
     Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(20.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 72) 6.dp else 8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 64) 4.dp else if (high < 72) 6.dp else 8.dp)) {
                 for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab, high) { onTab(t, 0) }
                 for (r in rooms) RoomButton(r, tab == Tab.ROOM && r.id == room, high, channels) { onTab(Tab.ROOM, r.id) }
             }

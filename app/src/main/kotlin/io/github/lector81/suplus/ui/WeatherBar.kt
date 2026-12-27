@@ -24,10 +24,24 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.Sky
+import io.github.lector81.suplus.core.Old
 import io.github.lector81.suplus.core.fmt
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+
+internal class Outside(val temp: Double?, val old: Old?, val text: String)
+
+/** Temperatura i opis: wlasny termometr, potem pogoda, na koncu ostatni odczyt termometru. */
+internal fun outside(ui: UiState): Outside {
+    val out = ui.channels.firstOrNull { it.id == ui.settings.outdoor }
+    val w = ui.weather
+    val own = out?.temp
+    val old = if (own == null && w == null) out?.old else null
+    return Outside(own ?: w?.temp ?: old?.temp, old, w?.text ?: if (old != null) seenText(old, ui.now) else if (own != null) "na zewnątrz" else "")
+}
+
+internal fun degrees(t: Double) = fmt("%.1f°", if (abs(t) < 0.05) 0.0 else t)
 
 /** Nazwa z kilku wyrazow w dwoch mozliwie rownych liniach. */
 fun cityLines(name: String): String {
@@ -43,12 +57,11 @@ fun cityLines(name: String): String {
  */
 @Composable
 fun WeatherBar(ui: UiState, modifier: Modifier) {
-    val out = ui.channels.firstOrNull { it.id == ui.settings.outdoor }
     val w = ui.weather
-    val own = out?.temp
-    val old = if (own == null && w == null) out?.old else null
-    val temp = own ?: w?.temp ?: old?.temp
-    val text = w?.text ?: if (old != null) seenText(old, ui.now) else if (own != null) "na zewnątrz" else ""
+    val o = outside(ui)
+    val old = o.old
+    val temp = o.temp
+    val text = o.text
     val city = cityLines(ui.settings.city)
     val two = '\n' in city
     val long = city.lines().maxOf { it.length } > 14
@@ -61,7 +74,7 @@ fun WeatherBar(ui: UiState, modifier: Modifier) {
             if (w != null) WeatherIcon(w.sky, w.day, Modifier.size(64.dp, 48.dp))
             else if (temp != null) Icon(Icons.Thermo, null, Modifier.size(28.dp, 44.dp), tint = if (old == null) C.Blue else C.Mut)
         }
-        Box { if (temp != null) Txt(fmt("%.1f°", if (abs(temp) < 0.05) 0.0 else temp), T.s36.copy(fontSize = 46.sp), if (old == null) C.Fg else C.Mut, lines = 1) }
+        Box { if (temp != null) Txt(degrees(temp), T.s36.copy(fontSize = 46.sp), if (old == null) C.Fg else C.Mut, lines = 1) }
     }) { m, c ->
         val gaps = listOf(36.dp, 14.dp, 12.dp).map { it.roundToPx() }
         val want = m.map { it.maxIntrinsicWidth(Constraints.Infinity) }
@@ -89,13 +102,13 @@ fun WeatherBar(ui: UiState, modifier: Modifier) {
 
 /** Wlasne rysunki pogody w polu 64 x 48. */
 @Composable
-fun WeatherIcon(sky: Sky, day: Boolean, modifier: Modifier) = Canvas(modifier) {
+fun WeatherIcon(sky: Sky, day: Boolean, modifier: Modifier, back: Color = C.Bg) = Canvas(modifier) {
     scale(size.width / 64f, size.height / 48f, Offset.Zero) {
         when (sky) {
             Sky.CLEAR -> if (day) sun(32f, 24f, 1f) else moon(32f, 24f, 1f)
             Sky.PARTLY -> {
                 if (day) sun(44f, 16f, 0.72f, behind = true) else moon(45f, 15f, 0.72f)
-                translate(2f, 11f) { scale(0.82f, 0.82f, Offset.Zero) { cloud(C.Bg, 3f); cloud(C.Blue) } }
+                translate(2f, 11f) { scale(0.82f, 0.82f, Offset.Zero) { cloud(back, 3f); cloud(C.Blue) } }
             }
             Sky.CLOUDY -> cloud(C.Blue)
             Sky.FOG -> for ((i, l) in listOf(18f to 46f, 10f to 54f, 14f to 50f, 20f to 42f).withIndex()) line(C.Mut, l.first, 10f + 10 * i, l.second, 10f + 10 * i)

@@ -67,6 +67,8 @@ object P {
 
     const val RESULT_TRUE = 3
     const val SUBJECT_CHANNEL = 1
+    const val SUBJECT_GROUP = 2
+    const val SUBJECT_SCENE = 3
     const val RELATION_MAIN_THERMOMETER = 4
     const val SUBV_SENSOR = 1
 }
@@ -87,6 +89,8 @@ object Action {
     const val HVAC_SET = 230
     const val PROGRAM_MODE = 231
     const val MANUAL_MODE = 232
+    const val EXECUTE = 3000
+    const val INTERRUPT = 3001
 }
 
 class ProtocolException(message: String) : Exception(message)

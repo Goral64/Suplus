@@ -39,6 +39,7 @@ class SuplaClient(
     interface Listener {
         fun onStatus(status: LinkStatus)
         fun onChannels(channels: List<SuplaChannel>)
+        fun onLists(scenes: List<Scene>, groups: List<Group>) = Unit
         fun onMessage(text: String)
         fun onRegistered()
     }
@@ -51,7 +52,7 @@ class SuplaClient(
     private sealed class Ev {
         class Data(val session: Int, val bytes: ByteArray) : Ev()
         class Closed(val session: Int) : Ev()
-        class Command(val op: Op, val id: Int, val param: Int, val at: Long) : Ev()
+        class Command(val op: Op, val id: Int, val param: Int, val at: Long, val subject: Int = P.SUBJECT_CHANNEL) : Ev()
         object Wake : Ev()
     }
 
@@ -99,6 +100,15 @@ class SuplaClient(
 
     fun send(op: Op, id: Int, param: Int = 0) {
         if (running) queue.offer(Ev.Command(op, id, param, now())) else listener.onMessage("Brak połączenia z SUPLA")
+    }
+
+    fun sendGroup(op: Op, id: Int, param: Int = 0) = sendTo(P.SUBJECT_GROUP, op, id, param)
+
+    /** Uruchamia scene albo przerywa te, ktora trwa. */
+    fun sendScene(id: Int, run: Boolean) = sendTo(P.SUBJECT_SCENE, if (run) Op.A else Op.STOP, id, 0)
+
+    private fun sendTo(subject: Int, op: Op, id: Int, param: Int) {
+        if (running) queue.offer(Ev.Command(op, id, param, now(), subject)) else listener.onMessage("Brak połączenia z SUPLA")
     }
 
     private fun now() = System.nanoTime() / 1_000_000
@@ -194,6 +204,7 @@ class SuplaClient(
         var registered = false
         var seen = -1
         var latest: List<SuplaChannel> = emptyList()
+        var lists: Pair<List<Scene>, List<Group>>? = null
 
         while (alive(g)) {
             if (settings != settingsNo) return End("nowe ustawienia połączenia", 0, quick = true)
@@ -244,12 +255,34 @@ class SuplaClient(
                     latest = list
                     listener.onChannels(list)
                 }
+                val more = s.scenes to s.groups
+                if (more != lists) {
+                    lists = more
+                    listener.onLists(more.first, more.second)
+                }
             }
         }
         return End("zatrzymano", 0)
     }
 
+    private fun group(s: SuplaSession, q: Ev.Command) {
+        val g = s.groups.firstOrNull { it.id == q.id } ?: return listener.onMessage("Grupa: niedostępna")
+        val flooded = g.members.any { id -> s.find(id)?.let { valveBlock(valveAlert(it)).isNotEmpty() } == true }
+        val d = decideGroup(g.func, q.op, flooded, sure = q.param == 1)
+        if (d.action == 0) return listener.onMessage("${g.name}: ${d.why}")
+        s.action(g.id, d.action, subject = P.SUBJECT_GROUP)
+        listener.onMessage("${g.name}: wysłano do grupy")
+    }
+
+    private fun scene(s: SuplaSession, q: Ev.Command) {
+        val x = s.scenes.firstOrNull { it.id == q.id } ?: return listener.onMessage("Scena: niedostępna")
+        s.action(x.id, if (q.op == Op.A) Action.EXECUTE else Action.INTERRUPT, subject = P.SUBJECT_SCENE)
+        listener.onMessage("${x.name}: ${if (q.op == Op.A) "uruchamiam" else "przerywam"}")
+    }
+
     private fun command(s: SuplaSession, q: Ev.Command) {
+        if (q.subject == P.SUBJECT_GROUP) return group(s, q)
+        if (q.subject == P.SUBJECT_SCENE) return scene(s, q)
         val c = s.find(q.id) ?: return listener.onMessage("Kanał: niedostępny")
         val name = c.caption.ifBlank { funcName(c.func) }
         val d = decide(c, inverted(c.id), q.op, sure = q.param == 1)

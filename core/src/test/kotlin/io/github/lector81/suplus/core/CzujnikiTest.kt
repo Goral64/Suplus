@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class CzujnikiTest {
     private val sent = ArrayList<Packet>()
     private val out = PacketReader()
-    private val s = SuplaSession(29) { b -> out.feed(b) { sent += it } }
+    private val s = SuplaSession(29, { 1_000_000L }) { b -> out.feed(b) { sent += it } }
 
     private fun data(n: Int, f: ByteBuffer.() -> Unit) = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN).apply(f).array()
     private fun get(call: Int, d: ByteArray) = s.receive(encodePacket(29, 1, call, d))
@@ -259,5 +259,50 @@ class CzujnikiTest {
         assertEquals(HvacWork.OFF, work(true, 1, 1))
         assertEquals(HvacWork.OFFLINE, work(false, 2, 4))
         assertTrue(HvacWork.entries.size == 5)
+    }
+
+    @Test
+    fun scenyIGrupy() {
+        fun ByteBuffer.name(t: String, short: Boolean) { val b = t.toByteArray(); if (short) putShort((b.size + 1).toShort()) else putInt(b.size + 1); put(b); put(0) }
+        get(P.SCENE_PACK, data(100) { putInt(2); putInt(0); for ((id, n) in listOf(5 to "Dobranoc", 6 to "Wyjście")) { put(0); putInt(id); putInt(1); putInt(0); putInt(0); name(n, true) } })
+        assertEquals(listOf(Scene(5, "Dobranoc"), Scene(6, "Wyjście")), s.scenes)
+        assertEquals(P.GET_NEXT, sent.last().callId)
+        fun state(left: Int) = get(P.SCENE_STATE_PACK, data(60) { putInt(1); putInt(0); put(1); putInt(6); putInt(1000); putInt(left); putInt(9); name("Tablet", true) })
+        state(12_000)
+        assertEquals(Scene(6, "Wyjście", 1_012_000), s.scenes[1])
+        state(0)
+        assertEquals(0, s.scenes[1].until)
+        s.action(6, Action.EXECUTE, subject = P.SUBJECT_SCENE)
+        assertEquals(listOf(Action.EXECUTE, 6, 3), le(sent.last().data).let { listOf(it.int, it.int, it.get().toInt()) })
+
+        get(P.GROUP_PACK_B, data(80) { putInt(1); putInt(0); put(1); putInt(11); putInt(1); putInt(140); putInt(0); putInt(0); putInt(0); name("Parter", false) })
+        get(P.GROUP_PACK, data(80) { putInt(1); putInt(0); put(1); putInt(12); putInt(1); putInt(110); putInt(0); putInt(0); name("Rolety", false) })
+        get(P.GROUP_RELATION_PACK, data(35) { putInt(3); putInt(0); for ((g, c) in listOf(11 to 1, 11 to 2, 12 to 3)) { put(0); putInt(g); putInt(c) } })
+        assertEquals(listOf(Group(11, 140, "Parter", setOf(1, 2)), Group(12, 110, "Rolety", setOf(3))), s.groups)
+    }
+
+    @Test
+    fun stanIPoleceniaGrup() {
+        val raw = listOf(
+            SuplaChannel(1, 140, true, value = 1), SuplaChannel(2, 140, true), SuplaChannel(3, 140, false),
+            SuplaChannel(4, 110, true, value = 100), SuplaChannel(5, 110, true, value = 50), SuplaChannel(6, 500, true, value = 1L or (1L shl 8)), SuplaChannel(7, 500, true),
+        )
+        val by = viewsOf(raw, emptySet()).associateBy { it.id }
+        fun v(func: Int, vararg m: Int) = groupView(Group(1, func, "G", m.toSet()), by)
+        assertEquals("Włączone 1 z 2", v(140, 1, 2, 3).state)
+        assertEquals("Wyłączone", v(140, 2).state)
+        assertEquals("offline", v(140, 3).state)
+        assertTrue(!v(140, 3).online && v(140).online && v(140, 1, 3).online)
+        assertEquals("Średnio 75%", v(110, 4, 5).state)
+        assertEquals("Zamknięte", v(110, 4).state)
+        assertEquals("Otwarte 1 z 2", v(500, 6, 7).state)
+        assertEquals(ValveAlert.FLOOD, v(500, 6, 7).valve)
+        assertEquals(0, decideGroup(500, Op.A, flooded = true).action)
+        assertEquals(Action.OPEN, decideGroup(500, Op.A, flooded = true, sure = true).action)
+        assertEquals(Action.CLOSE, decideGroup(500, Op.B, flooded = true).action)
+        assertEquals(listOf(Action.OPEN_CLOSE, 0, 0), listOf(Op.HOLD, Op.A, Op.B).map { decideGroup(20, it).action })
+        assertEquals(listOf(0, Action.TURN_ON, Action.TURN_OFF), listOf(Op.HOLD, Op.A, Op.B).map { decideGroup(140, it).action })
+        assertEquals(listOf(Action.PROGRAM_MODE, Action.MANUAL_MODE), listOf(Op.PROGRAM, Op.MANUAL).map { decideGroup(420, it).action })
+        assertEquals(0, decideGroup(40, Op.A).action)
     }
 }

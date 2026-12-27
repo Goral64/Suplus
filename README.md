@@ -18,6 +18,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (pasek albo okno z roletą, którą przesuwasz palcem,
   góra / stop / dół, zamknij wszystkie), termostaty (co 0,5°, z informacją, czy grzeją, chłodzą, czy czekają), światła z jasnością i kolorem,
   włączniki i zawory (po zalaniu panel ostrzega i pyta przed otwarciem zaworu).
+- **Sceny i grupy** z SUPLA Cloud, w osobnych zakładkach.
 - **Dotyk, pilot i klawiatura:** na telewizorze z Androidem wybrany element ma białą obwódkę.
 - **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
 - **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
@@ -26,6 +27,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
 - **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
   Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.
+- **Wygaszacz** (do wyboru): zegar, zegar z pogodą albo z prognozą na 5 dni.
 - **Panel ścienny:** pełny ekran, ekran stale włączony, start po włączeniu tabletu.
 - **Każdy tablet:** układ skaluje się do wielkości ekranu. Android 8.0 lub nowszy, układ poziomy.
 

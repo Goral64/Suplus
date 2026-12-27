@@ -41,6 +41,7 @@ data class Settings(
     val brightness: Int = 100,
     val dimSec: Int = 120,                                   // po tylu sekundach bez dotyku ekran przygasa, 0 = nigdy
     val dimLevel: Int = 10,                                  // 0 = czarny ekran
+    val saver: Int = 0,                                      // wygaszacz: 0 = brak, 1 = zegar, 2 = z pogoda, 3 = z prognoza
     val keepOn: Boolean = true,
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
@@ -99,6 +100,7 @@ class SettingsStore(context: Context) : PinStore {
             putInt("bright", s.brightness)
             putInt("dims", s.dimSec)
             putInt("diml", s.dimLevel)
+            putInt("saver", s.saver)
             putBoolean("keep", s.keepOn)
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
@@ -171,6 +173,7 @@ class SettingsStore(context: Context) : PinStore {
             brightness = prefs.getInt("bright", d.brightness).coerceIn(5, 100),
             dimSec = prefs.getInt("dims", d.dimSec).coerceAtLeast(0),
             dimLevel = prefs.getInt("diml", d.dimLevel).coerceIn(0, 100),
+            saver = prefs.getInt("saver", d.saver).coerceIn(0, 3),
             keepOn = prefs.getBoolean("keep", d.keepOn),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),

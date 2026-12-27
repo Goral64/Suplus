@@ -50,6 +50,7 @@ import io.github.lector81.suplus.core.Signals
 import io.github.lector81.suplus.core.SuplaClient
 import io.github.lector81.suplus.core.canInvert
 import io.github.lector81.suplus.core.canWarn
+import io.github.lector81.suplus.core.fmt
 import io.github.lector81.suplus.core.funcName
 import io.github.lector81.suplus.core.groupOf
 import io.github.lector81.suplus.core.moved
@@ -62,7 +63,7 @@ private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
 fun dimText(sec: Int): String = if (sec == 0) "nigdy" else if (sec < 60) "$sec s" else if (sec % 60 == 0) "${sec / 60} min" else "${sec / 60} min ${sec % 60} s"
 
 @Composable
-fun SettingsScreen(ui: UiState, actions: Actions, start: Page, ask: (Question) -> Unit) {
+fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Unit, ask: (Question) -> Unit) {
     var page by rememberSaveable { mutableStateOf(start) }
     Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -75,7 +76,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, ask: (Question) -
         else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (page) {
                 Page.STATUS -> StatusPage(ui, actions)
-                Page.DISPLAY -> DisplayPage(ui, actions)
+                Page.DISPLAY -> DisplayPage(ui, actions, onPick)
                 Page.WARNING -> WarningPage(ui, actions)
                 Page.VOICE -> VoicePage(ui, actions)
                 Page.ACCOUNT -> AccountPage(ui, actions, ask)
@@ -160,8 +161,9 @@ private fun StatusPage(ui: UiState, actions: Actions) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DisplayPage(ui: UiState, actions: Actions) {
+private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
     val s = ui.settings
     Card("KANAŁY NA EKRANIE") {
         Choice(
@@ -170,7 +172,7 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         ) { v -> actions.change { it.copy(byLocation = v) } }
         Choice("Światła, włączniki i zawory", "Małe kafelki mieszczą więcej, duże łatwiej trafić palcem.", "Małe", "Duże", s.bigTiles) { v -> actions.change { it.copy(bigTiles = v) } }
     }
-    WeatherCard(ui, actions)
+    WeatherCard(ui, actions, onPick)
     Card("PRZYGASZANIE") {
         val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)
         Stepper(
@@ -179,6 +181,18 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
             more = { actions.change { it.copy(dimSec = DIM[(at + 1).coerceAtMost(DIM.size - 1)]) } },
         )
         if (s.dimSec > 0) Percent("Jasność po przygaszeniu", s.dimLevel, hint = "0% = czarny ekran") { v -> actions.change { it.copy(dimLevel = v) } }
+        Txt("Wygaszacz", T.s20)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((i, n) in listOf("Wyłączony", "Zegar", "Zegar z pogodą", "Zegar z prognozą").withIndex()) Option(n, s.saver == i) { actions.change { it.copy(saver = i) } }
+        }
+        val need = when {
+            s.saver == 0 -> null
+            s.dimSec == 0 -> "Wygaszacz pojawia się razem z przygaszeniem. Ustaw wyżej, po jakim czasie."
+            s.dimLevel == 0 -> "Przy jasności 0% ekran jest czarny. Podnieś ją, żeby widzieć zegar."
+            s.saver >= 2 && s.city.isEmpty() -> "Wybierz miasto w „Pogoda na górze ekranu”."
+            else -> null
+        }
+        Txt(need ?: "Włącza się po czasie przygaszenia, z jasnością ustawioną wyżej.", T.s16, if (need != null) C.Orange else C.Mut)
         Switch("Nie wyłączaj ekranu", s.keepOn, "Po wyłączeniu tej opcji ekran gaśnie według ustawień tabletu.") { v -> actions.change { it.copy(keepOn = v) } }
     }
     Card("JASNOŚĆ") {
@@ -208,9 +222,8 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeatherCard(ui: UiState, actions: Actions) = Card("POGODA NA GÓRZE EKRANU") {
+private fun WeatherCard(ui: UiState, actions: Actions, onPick: () -> Unit) = Card("POGODA NA GÓRZE EKRANU") {
     val s = ui.settings
     var name by rememberSaveable { mutableStateOf("") }
     if (s.city.isNotEmpty()) Line(s.city, if (ui.weather != null) "Pogoda odświeża się co 15 minut." else "Czekam na pogodę...") {
@@ -232,10 +245,10 @@ private fun WeatherCard(ui: UiState, actions: Actions) = Card("POGODA NA GÓRZE 
     }
     val own = ui.channels.filter { (it.func == 40 || it.func == 45) && (!it.child || it.id == s.outdoor) }
     if (own.isNotEmpty()) {
-        Txt("Temperatura", T.s20)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Option("Z pogody", own.none { it.id == s.outdoor }) { actions.change { it.copy(outdoor = 0) } }
-            for (v in own) Option(v.name, v.id == s.outdoor) { actions.change { it.copy(outdoor = v.id) } }
+        val now = own.firstOrNull { it.id == s.outdoor }
+        Line("Temperatura", if (now == null) "" else now.temp?.let { "Teraz ${fmt("%.1f°", it)}" } ?: "Czujnik nie podaje odczytu, na razie widać temperaturę z pogody.") {
+            Btn(onPick, Modifier.height(48.dp).widthIn(max = 420.dp), now?.name ?: "Z pogody", style = T.s16, pad = PaddingValues(horizontal = 18.dp), label = "wybierz termometr")
+            Btn(onPick, Modifier.size(48.dp), icon = Icons.Down, label = "lista termometrów")
         }
         Txt("Własny termometr z SUPLA zastępuje tylko temperaturę. Opis i ikona zostają z pogody.", T.s16, C.Mut)
     }

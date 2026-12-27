@@ -2,7 +2,7 @@ package io.github.lector81.suplus.core
 
 /** Zakladki i sekcje ekranu, tak jak w ui.cpp z SupLans. */
 enum class Tab(val title: String) {
-    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel"),
+    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), SCENES("Sceny"), GROUPS("Grupy"), PANEL("Panel"),
     /** Lokalizacja z SUPLA Cloud, gdy kanaly sa grupowane wedlug lokalizacji. */
     ROOM("")
 }
