@@ -3,8 +3,10 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Limit
 import io.github.lector81.suplus.core.PinStore
+import io.github.lector81.suplus.core.canNotify
 import io.github.lector81.suplus.core.notifiesByDefault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +72,8 @@ data class Settings(
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
+    /** Kanaly, ktorych nie wolno ukryc, gdy sa offline: z ostrzezeniem albo powiadomieniem, w tym zalanie i zawory. */
+    fun watched(channels: List<ChannelView>): Set<Int> = warn + limits.keys + channels.filter { canNotify(it.func) && notifies(it.id, it.func) }.map { it.id }
     fun notifies(id: Int, func: Int): Boolean = notifiesByDefault(func) != (id in notifyFlip)
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }

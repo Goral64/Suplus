@@ -114,7 +114,7 @@ data class UiState(
 ) {
     /** Ukryte recznie i te, ktore sa za dlugo offline. */
     val hidden: Set<Int> get() = settings.hidden + hiddenOffline
-    val hiddenOffline: Set<Int> get() = hiddenAway(away, settings.hideOffline, settings.warn, now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    val hiddenOffline: Set<Int> get() = hiddenAway(away, settings.hideOffline, settings.watched(channels), now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 }
 
 interface Actions {

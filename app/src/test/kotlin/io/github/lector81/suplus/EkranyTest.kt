@@ -271,6 +271,16 @@ class EkranyTest {
     }
 
     @Test
+    fun offlineZalanieIPowiadomienia() {
+        val gone = viewsOf(raw.map { if (it.id in setOf(9, 10, 18, 24)) it.copy(online = false) else it }, emptySet())
+        val ui = set { copy(hideOffline = 0, notifyFlip = setOf(9)) }.copy(channels = gone, away = listOf(9, 10, 18, 24).associateWith { Away(at) })
+        assertEquals(setOf(24), ui.hiddenOffline)                                // zostaja: okno z "Powiadamiaj", zalanie i zawor
+        show(ui, Tab.SENSORS)
+        rule.onNodeWithText("Zalanie – łazienka").assertExists()
+        rule.onNodeWithText("Woda").assertDoesNotExist()
+    }
+
+    @Test
     fun offlineUstawienia() {
         show(set { copy(hideOffline = 168) }.copy(away = away), Tab.PANEL, Page.DISPLAY)
         rule.onNodeWithText("Teraz offline: 3, w tym ukryte: 2").performScrollTo()

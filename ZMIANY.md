@@ -2,6 +2,8 @@
 
 ## 0.5.3
 - **Osobne czyszczenie powiadomień:** „Wyczyść listę” pod dzwonkiem sprząta tylko tę listę, a pełna historia zostaje w Panel → Powiadomienia.
+- **Ukrywanie kanałów offline:** od razu, po 1, 7 albo 30 dniach lub przyciskiem (Panel → Ekran i dźwięk → Kanały offline). Po powrocie połączenia kanał sam wraca.
+  Czujniki zalania, zawory i kanały z „Ostrzegaj” lub „Powiadamiaj” zawsze są widoczne. Autor: [Goral64](https://github.com/Goral64), dziękujemy!
 
 ## 0.5.2
 - **Powiadomienia z dzwonkiem** obok mikrofonu. Nowe powiadomienie: czerwony, pulsujący dzwonek z liczbą, do wyboru okienko na ekranie i dźwięk.

@@ -198,7 +198,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private fun heard(texts: List<String>) {
         wake.value++
         val s = settings.value
-        val parser = VoiceParser(channels.value, s.hidden + hiddenAway(away.value, s.hideOffline, s.warn, System.currentTimeMillis()))
+        val parser = VoiceParser(channels.value, s.hidden + hiddenAway(away.value, s.hideOffline, s.watched(channels.value), System.currentTimeMillis()))
         val replies = texts.map { it to parser.parse(it) }
         val best = replies.indexOfFirst { it.second !is VoiceReply.Unknown }.coerceAtLeast(0)
         val (text, reply) = replies[best]

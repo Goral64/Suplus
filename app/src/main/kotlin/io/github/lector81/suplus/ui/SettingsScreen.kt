@@ -251,10 +251,11 @@ private fun OfflineCard(ui: UiState, actions: Actions) = Card("KANAŁY OFFLINE")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for ((h, n) in listOf(-1 to "nigdy", 0 to "od razu", 24 to "po 1 dniu", 168 to "po 7 dniach", 720 to "po 30 dniach")) Option(n, s.hideOffline == h) { actions.change { it.copy(hideOffline = h) } }
     }
-    Txt("SUPLA nie podaje, od kiedy urządzenie jest offline, więc panel liczy czas od chwili, gdy sam to zauważy. Po powrocie połączenia kanał sam wraca na ekran. Kanały z „Ostrzegaj” zawsze są widoczne.", T.s16, C.Mut)
+    Txt("SUPLA nie podaje, od kiedy urządzenie jest offline, więc panel liczy czas od chwili, gdy sam to zauważy. Po powrocie połączenia kanał sam wraca na ekran. Czujniki zalania, zawory i kanały z „Ostrzegaj” lub „Powiadamiaj” zawsze są widoczne.", T.s16, C.Mut)
     val off = ui.channels.filter { it.func != 0 && !it.child && !it.online && it.id !in s.hidden }
     val gone = ui.hiddenOffline
-    val rest = off.filter { it.id !in gone && it.id !in s.warn && it.id in ui.away }
+    val keep = s.watched(ui.channels)
+    val rest = off.filter { it.id !in gone && it.id !in keep && it.id in ui.away }
     Line("Teraz offline: ${off.size}, w tym ukryte: ${off.count { it.id in gone }}") {
         if (off.any { it.id in gone && ui.away[it.id]?.put == true }) Btn({ actions.hideOffline(emptySet()) }, Modifier.height(48.dp), "Cofnij ukrycie", style = T.s16)
         if (rest.isNotEmpty()) Btn({ actions.hideOffline(rest.map { it.id }.toSet()) }, Modifier.height(48.dp), "Ukryj teraz wszystkie offline", style = T.s16)
