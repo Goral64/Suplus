@@ -3,7 +3,8 @@
 ## 0.3.0
 - **Kafelki z ikoną i kolorową ramką:** żółta to światło, zielona gniazdko, pomarańczowa grzanie, niebieska chłodzenie albo otwarty zawór.
   Światła, włączniki i zawory mogą być małe albo duże (Panel → Ekran i dźwięk).
-- **Termostaty:** duża jest temperatura w pokoju, a obok zadana z przyciskami − i +.
+- **Termostaty:** duża jest temperatura w pokoju, a obok zadana z przyciskami − i +. Dotknięcie „Program” lub „Ręcznie” otwiera wybór trybu:
+  program tygodniowy, ręcznie albo wyłączony. Wcześniej po zmianie temperatury nie dało się wrócić do programu.
 - **Grupowanie według lokalizacji:** zakładki mogą być lokalizacjami z SUPLA Cloud, np. Salon i Kuchnia, zamiast rodzajów urządzeń.
 - **Licznik energii** pokazuje moc, napięcie i prąd, a przy trzech fazach każdą fazę osobno.
 - **Światła:** okno z jasnością, barwą bieli i kolorem (przycisk na kafelku albo przytrzymanie).

@@ -67,6 +67,7 @@ import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.HvacMode
 import io.github.lector81.suplus.core.Room
 import io.github.lector81.suplus.core.Tab
 import io.github.lector81.suplus.core.VoiceCommand
@@ -129,6 +130,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var room by rememberSaveable { mutableStateOf(startRoom) }
     var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
+    var thermostat by remember { mutableStateOf<Int?>(null) }   // wybor trybu: ID termostatu
     var question by remember { mutableStateOf<Question?>(null) }
 
     // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
@@ -177,7 +179,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )
-                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }))
+                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }, { thermostat = it }))
                                 }
                             }
                         }
@@ -185,6 +187,10 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 Toast(ui.message)
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
+                thermostat?.let { id ->
+                    val v = ui.channels.firstOrNull { it.id == id }
+                    if (v != null && v.online) ModeBox(v, actions) { thermostat = null } else thermostat = null
+                }
                 lamp?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
                     if (v?.light != null) LampBox(v, actions) { lamp = null } else lamp = null
@@ -311,6 +317,27 @@ internal fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
 /** Dotkniecia wewnatrz okna nie zamykaja go. */
 @Composable
 internal fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
+
+/** Tryb termostatu: program tygodniowy, reczny albo wylaczony. Obecny jest zielony. */
+@Composable
+private fun ModeBox(v: ChannelView, actions: Actions, close: () -> Unit) = Shade(close) {
+    Column(
+        Modifier.width(560.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Txt(v.name, T.s24, lines = 1)
+        for ((mode, op, name) in listOf(
+            Triple(HvacMode.PROGRAM, Op.PROGRAM, "Program tygodniowy"), Triple(HvacMode.MANUAL, Op.MANUAL, "Ręcznie"), Triple(HvacMode.OFF, Op.B, "Wyłączony"),
+        )) {
+            val now = mode == v.mode
+            Btn(
+                { close(); if (!now) actions.send(op, v.id) }, Modifier.fillMaxWidth().height(60.dp), name, style = T.s20,
+                bg = if (now) C.Acc else C.Btn, fg = if (now) C.OnAcc else C.Fg,
+            )
+        }
+        Btn(close, Modifier.fillMaxWidth().height(48.dp), "Anuluj", style = T.s16, bg = C.Card, fg = C.Mut)
+    }
+}
 
 @Composable
 private fun QuestionBox(q: Question, close: () -> Unit) = Shade(close) {

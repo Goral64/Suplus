@@ -60,7 +60,7 @@ private const val GAP = 16
 private val SMALL = setOf(Section.SENSOR, Section.SWITCH, Section.POWER, Section.VALVE)
 
 /** To, czego potrzebuja kafelki oprocz samego kanalu. */
-class TileEnv(val settings: Settings, val now: LocalDateTime, val actions: Actions, val ask: (Question) -> Unit, val lamp: (Int) -> Unit)
+class TileEnv(val settings: Settings, val now: LocalDateTime, val actions: Actions, val ask: (Question) -> Unit, val lamp: (Int) -> Unit, val mode: (Int) -> Unit)
 
 /** Sekcje z kafelkami. Uklad jak w SupLans: bramy i termostaty po pol szerokosci, rolety pol, czujniki i swiatla po cwierc. */
 @Composable
@@ -125,7 +125,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
                     Box(Modifier.weight(1f)) {
                         when (s) {
                             Section.GATE -> GateTile(v, cell >= 300, settings.gateConfirm, actions, env.ask)
-                            Section.HVAC -> HvacTile(v, cell - 28, actions)
+                            Section.HVAC -> HvacTile(v, cell - 28, actions) { env.mode(v.id) }
                             Section.SHUTTER -> if (window) ShutterTile(v, actions) else ShutterRow(v, actions)
                             Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, cell < 260, env)
                             Section.METER -> MeterTile(v)
@@ -188,7 +188,7 @@ private fun GateTile(v: ChannelView, roomy: Boolean, confirm: Boolean, actions: 
 }
 
 @Composable
-private fun HvacTile(v: ChannelView, width: Int, actions: Actions) = TileBox(workColor(v.work)) {
+private fun HvacTile(v: ChannelView, width: Int, actions: Actions, onMode: () -> Unit) = TileBox(workColor(v.work)) {
     // zmiany z przyciskow zbieramy przez chwile i wysylamy raz; na ekranie widac je od razu
     var wanted by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(wanted) {
@@ -215,8 +215,8 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions) = TileBox(wor
             HvacMode.MANUAL -> "Ręcznie"
         }
         if (v.online) Btn(
-            { actions.send(Op.HOLD, v.id) }, Modifier.height(32.dp), mode, label = if (v.mode == HvacMode.OFF) "włącz termostat" else "wyłącz termostat",
-            style = T.s16, bg = C.Tile, fg = C.Mut, pad = PaddingValues(horizontal = 2.dp),
+            onMode, Modifier.height(32.dp), mode, label = "zmień tryb termostatu",
+            style = T.s16, pad = PaddingValues(horizontal = 9.dp),
         )
     }
     // duza jest temperatura w pokoju; bez termometru zostaje na jej miejscu zadana

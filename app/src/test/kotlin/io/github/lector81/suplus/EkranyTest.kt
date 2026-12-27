@@ -386,6 +386,25 @@ class EkranyTest {
     }
 
     @Test
+    fun trybTermostatu() {
+        show(tab = Tab.CLIMATE)
+        rule.onNodeWithText("Program").performClick()
+        shot("okno-trybu")
+        rule.onNodeWithText("Program tygodniowy").performClick()                 // obecny tryb: nic nie wysyla
+        assertEquals(emptyList<String>(), sent)
+        rule.onAllNodesWithText("Ręcznie").onFirst().performClick()
+        rule.onNodeWithText("Program tygodniowy").performClick()
+        rule.onNodeWithText("Program tygodniowy").assertDoesNotExist()
+        rule.onAllNodesWithText("Włącz").onFirst().performClick()
+        rule.onNodeWithText("Program tygodniowy").performClick()
+        assertEquals(2, sent.size)
+        assertEquals(true, sent.all { it.startsWith("PROGRAM ") })
+        rule.onNodeWithText("Program").performClick()
+        rule.onAllNodesWithText("Wyłączony").onLast().performClick()
+        assertEquals(true, sent.last().startsWith("B "))
+    }
+
+    @Test
     fun termostatWysylaRaz() {
         show()
         rule.onAllNodesWithText("+").onFirst().performClick()
