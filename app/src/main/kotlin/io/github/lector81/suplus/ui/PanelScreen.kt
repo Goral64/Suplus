@@ -104,6 +104,7 @@ data class UiState(
     val version: String = "",
     val voice: VoiceState = VoiceState.Off,
     val canAutostart: Boolean = false,
+    val lastExit: String = "",                               // dlaczego aplikacja zamknela sie ostatnim razem
     val hasCamera: Boolean = false,                          // przednia kamera
     val weather: Weather? = null,
     val cities: CitySearch = CitySearch.Idle,
@@ -339,15 +340,15 @@ private fun Toast(message: Pair<Int, String>) {
     }
 }
 
-/** Przyciemnione tlo pod oknem. Pilot nie wychodzi poza okno, a Wstecz je zamyka. */
+/** Przyciemnione tlo pod oknem. Pilot nie wychodzi poza okno, a Wstecz je zamyka. [step] = zmienila sie tresc okna, wiec pilot zaczyna w nim od nowa. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun Shade(onClick: () -> Unit, step: Any = Unit, content: @Composable () -> Unit) {
     val inside = remember { FocusRequester() }
     val click by rememberUpdatedState(onClick)
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     BackHandler(onBack = onClick)
-    LaunchedEffect(keys) { if (keys) runCatching { inside.requestFocus() } }
+    LaunchedEffect(keys, step) { if (keys) runCatching { inside.requestFocus() } }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).pointerInput(Unit) { detectTapGestures { click() } },
         contentAlignment = Alignment.Center,
