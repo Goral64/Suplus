@@ -1,6 +1,7 @@
 package io.github.lector81.suplus.core
 
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Znaczenie kanalow SUPLA dla panelu (odpowiednik channels.cpp i announce.cpp z SupLans): rodzaj urzadzenia, opis stanu
@@ -24,6 +25,10 @@ data class SuplaChannel(
     val battery: Battery? = null,
     /** Kanaly pomiarowe i liczniki: jednostka i liczba miejsc po przecinku z SUPLA Cloud. */
     val units: Units? = null,
+    val meter: Meter? = null,
+    /** Lokalizacja z SUPLA Cloud, np. "Salon". */
+    val locationId: Int = 0,
+    val location: String = "",
 ) {
     fun byte(i: Int): Int = (value ushr (8 * i) and 255).toInt()
     fun s8(i: Int): Int = byte(i).toByte().toInt()
@@ -38,6 +43,18 @@ data class Battery(val level: Int?, val low: Boolean)
 
 data class Units(val before: String, val after: String, val precision: Int?)
 
+/** Biezacy pomiar licznika energii. Fazy bez napiecia, pradu i mocy sa pomijane; null = licznik nie podaje tej wielkosci. */
+data class Meter(val power: Double?, val phases: List<Phase>)
+data class Phase(val number: Int, val volts: Double?, val amps: Double?, val watts: Double?)
+
+data class Room(val id: Int, val name: String)
+
+/** Dlaczego zawor jest zamkniety. Po zalaniu i po zamknieciu recznym panel go nie otwiera. */
+enum class ValveAlert(val text: String) { NONE(""), FLOOD("Zalanie"), MANUAL("Zamknięty ręcznie"), MOTOR("Problem z silnikiem") }
+
+/** Swiatlo: jasnosc bieli i koloru 0-100, kolor 0xRRGGBB, barwa bieli 0 (ciepla) - 100 (zimna). null = lampa tego nie ma. */
+data class Light(val white: Int?, val color: Int?, val glow: Int?, val warmth: Int?)
+
 /** Serwer rozroznia kilka stanow. 2 = polaczony, ale niedostepny; 3 = uspiony czujnik bateryjny, ktory nie dal znaku na czas; 4 = trwa aktualizacja. */
 fun isOnline(state: Int): Boolean = state == 1 || state == 4   // tak samo jak w oficjalnej aplikacji
 
@@ -50,8 +67,9 @@ enum class HvacMode { OFF, MANUAL, PROGRAM }
 enum class HvacWork { OFFLINE, OFF, WAITING, HEATING, COOLING }
 enum class Event { NONE, ON, OFF, PARTIAL }
 
-/** HOLD = impuls / przelaczenie, A = otworz / wlacz / podnies, B = zamknij / wylacz / opusc, SET = procent, TEMP = dziesiate stopnia */
-enum class Op { HOLD, A, B, STOP, SET, TEMP, MANUAL, PROGRAM }
+/** HOLD = impuls / przelaczenie, A = otworz / wlacz / podnies, B = zamknij / wylacz / opusc, SET = procent, TEMP = dziesiate stopnia,
+ * COLOR = jasnosc koloru w najstarszym bajcie i 0xRRGGBB, WHITE = barwa bieli 0-100 */
+enum class Op { HOLD, A, B, STOP, SET, TEMP, MANUAL, PROGRAM, COLOR, WHITE }
 
 object Hvac {
     const val HEAT_SET = 1
@@ -130,6 +148,53 @@ fun canWarn(func: Int): Boolean = kindOf(func) == Kind.GATE || kindOf(func) == K
 fun canInvert(func: Int): Boolean = kindOf(func) == Kind.GATE || kindOf(func) == Kind.LOCK || func in OPENING || func in BINARY
 
 fun hasSlider(func: Int): Boolean = kindOf(func) == Kind.SHUTTER || func in setOf(180, 185, 190, 200, 205)
+
+fun hasColor(func: Int): Boolean = func == 190 || func == 200 || func == 205
+fun hasWarmth(func: Int): Boolean = func == 185 || func == 205
+
+/** Lampa, ktorej mozna ustawic jasnosc albo kolor. */
+fun isLamp(func: Int): Boolean = func == 180 || func == 185 || hasColor(func)
+
+fun lightOf(c: SuplaChannel): Light? {
+    if (!c.online || !isLamp(c.func)) return null
+    fun percent(i: Int) = c.byte(i).coerceAtMost(100)
+    val color = hasColor(c.func)
+    return Light(
+        white = if (c.func != 190) percent(0) else null,
+        color = if (color) c.byte(4) shl 16 or (c.byte(3) shl 8) or c.byte(2) else null,
+        glow = if (color) percent(1) else null,
+        warmth = if (hasWarmth(c.func)) percent(7) else null,
+    )
+}
+
+fun colorParam(rgb: Int, glow: Int): Int = glow.coerceIn(0, 100) shl 24 or (rgb and 0xFFFFFF)
+
+fun valveAlert(c: SuplaChannel): ValveAlert {
+    if (kindOf(c.func) != Kind.VALVE || !c.online) return ValveAlert.NONE
+    val closed = c.byte(0) != 0
+    val f = c.byte(1)
+    return when {
+        closed && f and 1 != 0 -> ValveAlert.FLOOD
+        closed && f and 2 != 0 -> ValveAlert.MANUAL
+        f and 4 != 0 -> ValveAlert.MOTOR
+        else -> ValveAlert.NONE
+    }
+}
+
+/** Powod, dla ktorego nie otwieramy zaworu bez potwierdzenia ostrzezenia; pusty = mozna. */
+fun valveBlock(a: ValveAlert): String = when (a) {
+    ValveAlert.FLOOD -> "zamknięty przez zalanie, nic nie wysłano"
+    ValveAlert.MANUAL -> "zamknięty ręcznie, nic nie wysłano"
+    else -> ""
+}
+
+/** Ostrzezenie przed otwarciem zaworu, pokazywane razem z pytaniem; puste = bez ostrzezenia. */
+fun valveWarning(a: ValveAlert): String = when (a) {
+    ValveAlert.NONE -> ""
+    ValveAlert.FLOOD -> "Zawór zamknął się z powodu zalania. Najpierw sprawdź, czy wyciek jest usunięty. Otwarcie skasuje alarm."
+    ValveAlert.MANUAL -> "Zawór zamknięto ręcznie. Najpierw sprawdź, czy powodem nie było zalanie."
+    ValveAlert.MOTOR -> "Zawór zgłasza problem z silnikiem i może nie otworzyć się do końca. Sprawdź, czy nic go nie blokuje."
+}
 
 fun gateState(c: SuplaChannel, invert: Boolean): Gate {
     if (!c.online) return Gate.OFFLINE
@@ -333,7 +398,8 @@ fun eventOf(c: SuplaChannel, invert: Boolean): Event {
 /** Akcja do wyslania (id > 0) albo powod, dla ktorego nic nie wolno wyslac. */
 data class Decision(val action: Int, val why: String = "")
 
-fun decide(c: SuplaChannel, invert: Boolean, op: Op): Decision {
+/** sure = uzytkownik potwierdzil ostrzezenie o zaworze. Bez tego zawor zamkniety przez zalanie sie nie otworzy, takze gdy stan zmienil sie tuz przed dotknieciem. */
+fun decide(c: SuplaChannel, invert: Boolean, op: Op, sure: Boolean = false): Decision {
     val k = kindOf(c.func)
     if (k == Kind.READONLY) return Decision(0, "tego kanału nie można sterować")
     if (!c.online) return Decision(0, "urządzenie offline")
@@ -342,6 +408,8 @@ fun decide(c: SuplaChannel, invert: Boolean, op: Op): Decision {
     when (op) {
         Op.STOP -> if (k == Kind.SHUTTER) return Decision(Action.STOP)
         Op.SET -> if (hasSlider(c.func)) return Decision(if (k == Kind.SHUTTER) Action.SHUT_PARTIALLY else Action.SET_RGBW)
+        Op.COLOR -> if (hasColor(c.func)) return Decision(Action.SET_RGBW)
+        Op.WHITE -> if (hasWarmth(c.func)) return Decision(Action.SET_RGBW)
         Op.TEMP -> if (k == Kind.HVAC && setpoint(c).ok) return Decision(Action.HVAC_SET)
         Op.MANUAL -> if (k == Kind.HVAC) return Decision(Action.MANUAL_MODE)
         Op.PROGRAM -> if (k == Kind.HVAC) return Decision(Action.PROGRAM_MODE)
@@ -365,7 +433,8 @@ fun decide(c: SuplaChannel, invert: Boolean, op: Op): Decision {
             Kind.SHUTTER -> Decision(if (op == Op.HOLD) Action.STEP_BY_STEP else if (op == Op.A) Action.REVEAL else Action.SHUT)
             Kind.VALVE -> {
                 val open = if (op == Op.HOLD) c.byte(0) != 0 else op == Op.A
-                Decision(if (open) Action.OPEN else Action.CLOSE)
+                val why = if (open && !(sure && op == Op.A)) valveBlock(valveAlert(c)) else ""   // zamknac wolno zawsze
+                if (why.isNotEmpty()) Decision(0, why) else Decision(if (open) Action.OPEN else Action.CLOSE)
             }
 
             Kind.READONLY -> Decision(0)
@@ -396,6 +465,10 @@ data class ChannelView(
     val battery: Battery? = null,
     /** Ostatni znany odczyt, gdy biezacego nie ma. */
     val old: Old? = null,
+    val meter: Meter? = null,
+    val light: Light? = null,
+    val valve: ValveAlert = ValveAlert.NONE,
+    val room: Room? = null,
 )
 
 data class Old(val at: Long, val state: String, val temp: Double?, val hum: Double?)
@@ -415,6 +488,10 @@ fun viewOf(c: SuplaChannel, invert: Boolean, reading: Reading? = null, sensorBat
         set = setpoint(c), mode = if (kind == Kind.HVAC) hvacMode(c) else HvacMode.OFF,
         work = if (kind == Kind.HVAC) hvacWork(c) else HvacWork.OFF,
         battery = c.battery ?: measured.battery ?: sensorBattery,
+        meter = if (c.online) c.meter else null,
+        light = lightOf(c),
+        valve = valveAlert(c),
+        room = if (c.locationId == 0) null else Room(c.locationId, c.location.ifBlank { "Lokalizacja ${c.locationId}" }),
         old = if (reading == null || hasReading(c)) null else {
             val o = c.copy(online = true, value = reading.value)
             Old(reading.at, stateText(o, false).first, temperature(o), humidity(o)).takeIf { it.state.isNotEmpty() }
@@ -429,3 +506,13 @@ fun viewsOf(list: List<SuplaChannel>, inverted: Set<Int>, readings: Map<Int, Rea
         .mapValues { (_, l) -> l.mapNotNull { it.battery }.minBy { if (it.low) -1 else it.level ?: 100 } }
     return list.map { c -> viewOf(c, c.id in inverted, readings[c.id], sensors[c.id]) { byId[it] } }
 }
+
+/** Moc do pokazania: "7,4 W", "1250 W", "12,3 kW". */
+fun powerText(w: Double): String {
+    val a = abs(w)
+    return if (a >= 10_000) fmt("%.1f kW", w / 1000) else if (a >= 10 || a < 0.05) fmt("%.0f W", if (a < 0.05) 0.0 else w) else fmt("%.1f W", w)
+}
+
+fun phaseText(p: Phase, power: Boolean): String = listOfNotNull(
+    p.volts?.let { fmt("%.0f V", it) }, p.amps?.let { fmt("%.2f A", it) }, if (power) p.watts?.let { powerText(it) } else null,
+).joinToString(" · ")

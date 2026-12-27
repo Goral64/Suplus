@@ -1,5 +1,18 @@
 # Co się zmieniło
 
+## 0.3.0
+- **Kafelki z ikoną i kolorową ramką:** żółta to światło, zielona gniazdko, pomarańczowa grzanie, niebieska chłodzenie albo otwarty zawór.
+  Światła, włączniki i zawory mogą być małe albo duże (Panel → Ekran i dźwięk).
+- **Termostaty:** duża jest temperatura w pokoju, a obok zadana z przyciskami − i +. Dotknięcie „Program” lub „Ręcznie” otwiera wybór trybu:
+  program tygodniowy, ręcznie albo wyłączony. Wcześniej po zmianie temperatury nie dało się wrócić do programu.
+- **Grupowanie według lokalizacji:** zakładki mogą być lokalizacjami z SUPLA Cloud, np. Salon i Kuchnia, zamiast rodzajów urządzeń.
+- **Kolejność kanałów w zakładkach** ustawisz strzałkami w Panel → Kanały. Bez zmian zostaje kolejność z SUPLA.
+- **Licznik energii** pokazuje moc, napięcie i prąd, a przy trzech fazach każdą fazę osobno.
+- **Światła:** okno z jasnością, barwą bieli i kolorem (przycisk na kafelku albo przytrzymanie).
+- **Pilot i klawiatura:** biała obwódka pokazuje wybrany element. Rolety i suwaki: OK, strzałki, OK. Wstecz zamyka okna i wraca na ekran główny.
+- **Zawory:** widać zalanie, ręczne zamknięcie i problem z silnikiem. Przed otwarciem takiego zaworu panel ostrzega i pyta o potwierdzenie.
+- Przy „Odwróć czujnik” jest podpowiedź o ustawieniu w SUPLA Cloud.
+
 ## 0.2.1
 - Czujniki, które śpią i nie dają znaku życia (np. na baterie), są pokazywane jako offline. Wcześniej panel uznawał je za połączone, więc zamiast odczytu
   było „--”, a uśpione okno mogło pokazać się jako otwarte.

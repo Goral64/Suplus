@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as SystemSettings
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private var lastTouch by mutableStateOf(SystemClock.elapsedRealtime())
     private var dimmed by mutableStateOf(false)
     private var swallow = false
+    private var swallowKey = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -166,6 +168,17 @@ class MainActivity : ComponentActivity() {
             }
         }
         return if (swallow) true else super.dispatchTouchEvent(ev)
+    }
+
+    /** Pilot i klawiatura: pierwszy klawisz przygaszonego ekranu tylko go rozjasnia. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        if (volume) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) swallowKey = dimmed
+        touched()
+        if (!swallowKey) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP) swallowKey = false
+        return true
     }
 
     private fun applyScreen(s: Settings, dim: Boolean) {

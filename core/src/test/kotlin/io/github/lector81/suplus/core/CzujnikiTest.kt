@@ -20,9 +20,9 @@ class CzujnikiTest {
     private fun ByteBuffer.field(t: String, size: Int) { val b = t.toByteArray(); put(b); position(position() + size - b.size) }
 
     /** Paczka E z jednym kanalem. */
-    private fun channel(id: Int, func: Int, online: Int, value: Long) = get(P.CHANNEL_PACK_E, data(8 + 70) {
+    private fun channel(id: Int, func: Int, online: Int, value: Long, room: Int = 0) = get(P.CHANNEL_PACK_E, data(8 + 70) {
         putInt(1); putInt(0)
-        put(1); putInt(id); position(position() + 12); putInt(func); position(position() + 12 + 4 + 8 + 1)
+        put(1); putInt(id); putInt(5); putInt(room); putInt(0); putInt(func); position(position() + 12 + 4 + 8 + 1)
         put(online.toByte()); putLong(value); putLong(0); put(0); putInt(2); put('K'.code.toByte()); put(0)
     })
 
@@ -153,6 +153,101 @@ class CzujnikiTest {
         assertEquals("5,000 l", one.state)
         assertEquals(P.GET_NEXT, sent.last().callId)
         assertEquals("Licznik energii", funcName(one.func))
+    }
+
+    /** Licznik: measured_values, fazy jako V*100, A*1000, W*100000. */
+    private fun meter(has: Int, volts: List<Int>, amps: List<Int>, watts: List<Int>, count: Int = 1) = get(P.EXTENDED_VALUE_PACK, data(12 + 9 + 206) {
+        putInt(1); putInt(0); putInt(215)
+        putInt(7); put(14); putInt(206)
+        putInt(21 + 132, has); putInt(21 + 140, count)
+        for (i in 0..2) {
+            putShort(21 + 146 + 2 * i, volts[i].toShort()); putShort(21 + 152 + 2 * i, amps[i].toShort()); putInt(21 + 158 + 4 * i, watts[i])
+        }
+    })
+
+    @Test
+    fun licznikEnergii() {
+        channel(7, 310, 1, 12_345L shl 8)
+        assertNull(one.meter)
+        meter(0x100, listOf(0, 0, 0), listOf(0, 0, 0), listOf(0, 0, 0), count = 0)
+        assertNull(one.meter)
+        meter(0xE, listOf(24_310, 0, 0), listOf(290, 0, 0), listOf(3_712_000, 0, 0))
+        val m = assertNotNull(one.meter)
+        assertEquals("37 W", powerText(m.power!!))
+        assertEquals(listOf("243 V · 0,29 A"), m.phases.map { phaseText(it, false) })
+        assertEquals("123,45 kWh", one.state)
+        assertEquals(Section.METER, sectionOf(one, false))
+        assertEquals(Section.SENSOR, sectionOf(one, true))
+        meter(0xE, listOf(23_000, 23_100, 23_200), listOf(1000, 2000, 60_000), listOf(23_000_000, -46_200_000, 1_392_000_000))
+        assertEquals("13,7 kW", powerText(one.meter!!.power!!))
+        assertEquals(listOf("230 V · 1,00 A · 230 W", "231 V · 2,00 A · -462 W", "232 V · 60,00 A · 13,9 kW"), one.meter!!.phases.map { phaseText(it, true) })
+        meter(0x101002, listOf(23_000, 0, 0), listOf(8000, 0, 0), listOf(1_840_000, 0, 0))    // duzy prad i moc w kW
+        assertEquals("230 V · 80,00 A · 18,4 kW", phaseText(one.meter!!.phases.single(), true))
+        get(P.VALUE_UPDATE_B, data(23) { put(1); putInt(7); put(0) })
+        assertNull(one.meter)
+        assertEquals(listOf("0 W", "7,4 W", "1250 W", "-3,0 W"), listOf(0.0, 7.4, 1250.0, -3.0).map { powerText(it) })
+    }
+
+    @Test
+    fun lokalizacje() {
+        fun ByteBuffer.place(id: Int, name: String) { val b = name.toByteArray(); put(0); putInt(id); putInt(b.size + 1); put(b); put(0) }
+        channel(7, 140, 1, 1, room = 21)
+        assertEquals("Lokalizacja 21", one.room?.name)
+        get(P.LOCATION_PACK, data(200) { putInt(2); putInt(0); place(21, "Łazienka"); place(22, "Pusta") })
+        assertEquals(Room(21, "Łazienka"), one.room)
+        assertEquals(P.GET_NEXT, sent.last().callId)
+        get(P.LOCATION_UPDATE, data(40) { place(21, "Salon") })
+        assertEquals("Salon", one.room?.name)
+        val v = viewsOf(listOf(
+            SuplaChannel(1, 140, true, locationId = 3, location = "Kuchnia"), SuplaChannel(2, 110, true, locationId = 2, location = "Hol"),
+            SuplaChannel(3, 40, true, locationId = 3, location = "Kuchnia"), SuplaChannel(4, 40, true, locationId = 9, location = "Ukryta"), SuplaChannel(5, 40, true),
+            SuplaChannel(6, 60, true, locationId = 8, location = "Czujnik bramy", parentId = 2),
+        ), emptySet())
+        assertEquals(listOf("Kuchnia", "Hol"), roomsOf(v, setOf(4)).map { it.name })
+        assertEquals(listOf(1, 3), channelsIn(3, v, setOf(4)).map { it.id })
+    }
+
+    @Test
+    fun zaworPoZalaniuPytaPrzedOtwarciem() {
+        fun valve(closed: Int, flags: Int, func: Int = 500) = SuplaChannel(1, func, true, value = closed.toLong() or (flags.toLong() shl 8), caption = "Woda")
+        for (op in listOf(Op.A, Op.HOLD)) {
+            assertEquals(0, decide(valve(1, 1), false, op).action)
+            assertEquals(0, decide(valve(1, 2), false, op).action)
+            assertEquals(0, decide(valve(100, 1, 510), false, op).action)
+            assertEquals(Action.OPEN, decide(valve(1, 0), false, op).action)
+            assertEquals(Action.OPEN, decide(valve(1, 4), false, op).action)
+        }
+        // po potwierdzeniu ostrzezenia otwiera tylko jawne polecenie, nigdy przelaczenie
+        for (f in 0..7) assertEquals(Action.OPEN, decide(valve(1, f), false, Op.A, sure = true).action)
+        for (f in 1..3) assertEquals(0, decide(valve(1, f), false, Op.HOLD, sure = true).action)
+        for (f in 0..7) assertEquals(Action.CLOSE, decide(valve(0, f), false, Op.HOLD).action)
+        for (f in 0..7) assertEquals(Action.CLOSE, decide(valve(1, f), false, Op.B).action)
+        assertEquals(listOf("Zalanie", "Zamknięty ręcznie", "Problem z silnikiem", ""), listOf(3, 2, 4, 0).map { valveAlert(valve(1, it)).text })
+        assertEquals(ValveAlert.NONE, valveAlert(valve(0, 3)))
+        fun say(t: String, v: SuplaChannel) = VoiceParser(viewsOf(listOf(v), emptySet())).parse(t)
+        val flood = say("otwórz zawór woda", valve(1, 1)) as VoiceReply.Confirm
+        assertTrue("zalania" in flood.question)
+        assertEquals(listOf(VoiceCommand(Op.A, 1, 1)), flood.commands)
+        assertTrue(say("otwórz zawór woda", valve(1, 0)) is VoiceReply.Confirm)
+        assertTrue(say("zamknij zawór woda", valve(0, 1)) is VoiceReply.Confirm)
+    }
+
+    @Test
+    fun kolorSwiatla() {
+        val c = SuplaChannel(1, 205, true, value = 40L or (70L shl 8) or (0x33L shl 16) or (0x99L shl 24) or (0xFFL shl 32) or (25L shl 56))
+        assertEquals(Light(40, 0xFF9933, 70, 25), lightOf(c))
+        assertEquals(Light(null, 0xFF9933, 70, null), lightOf(c.copy(func = 190)))
+        assertEquals(Light(40, null, null, null), lightOf(c.copy(func = 180)))
+        assertNull(lightOf(c.copy(online = false)))
+        assertEquals(Action.SET_RGBW, decide(c, false, Op.COLOR).action)
+        assertEquals(0, decide(c.copy(func = 180), false, Op.COLOR).action)
+        assertEquals(0, decide(c.copy(func = 200), false, Op.WHITE).action)
+        fun last() = sent.last().data.drop(11).take(16).joinToString("") { "%02x".format(it) }
+        val p = colorParam(0xFF9933, 70)
+        s.setColor(1, p, p ushr 24, true)
+        assertEquals("ff46" + "3399ff00" + "000000" + "ff" + "000000000000", last())
+        s.setWarmth(1, 25)
+        assertEquals("ffff" + "00000000" + "000000" + "19" + "000000000000", last())
     }
 
     @Test

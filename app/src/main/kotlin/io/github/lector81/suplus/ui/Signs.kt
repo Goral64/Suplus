@@ -1,12 +1,9 @@
 package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,29 +59,25 @@ fun workColor(w: HvacWork): Color? = when (w) {
     else -> null
 }
 
+fun workText(w: HvacWork): String = when (w) {
+    HvacWork.HEATING -> "Grzeje"
+    HvacWork.COOLING -> "Chłodzi"
+    HvacWork.WAITING -> "Czeka"
+    HvacWork.OFF -> "Wyłączony"
+    HvacWork.OFFLINE -> "offline"
+}
+
 @Composable
-fun WorkChip(w: HvacWork) {
+fun WorkIcon(w: HvacWork) {
     val color = workColor(w) ?: C.Mut
-    Row(
-        Modifier.background(workColor(w)?.copy(alpha = 0.16f) ?: C.Line, CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        if (w != HvacWork.OFFLINE) Canvas(Modifier.size(18.dp)) {
-            when (w) {
-                HvacWork.HEATING -> flame(color)
-                HvacWork.COOLING -> snow(color)
-                HvacWork.WAITING -> for (x in listOf(5f, 11f)) drawRoundRect(color, Offset(x.dp.toPx(), 3.dp.toPx()), Size(3.dp.toPx(), 12.dp.toPx()), CornerRadius(1.dp.toPx()))
-                else -> drawCircle(color, 6.dp.toPx(), style = Stroke(2.dp.toPx()))
-            }
+    Canvas(Modifier.size(20.dp)) {
+        val u = size.width / 18
+        when (w) {
+            HvacWork.HEATING -> flame(color)
+            HvacWork.COOLING -> snow(color)
+            HvacWork.WAITING -> for (x in listOf(4.5f, 10.5f)) drawRoundRect(color, Offset(x * u, 3 * u), Size(3 * u, 12 * u), CornerRadius(u))
+            else -> drawCircle(color, 6 * u, style = Stroke(2 * u))
         }
-        val text = when (w) {
-            HvacWork.HEATING -> "Grzeje"
-            HvacWork.COOLING -> "Chłodzi"
-            HvacWork.WAITING -> "Czeka"
-            HvacWork.OFF -> "Wyłączony"
-            HvacWork.OFFLINE -> "offline"
-        }
-        Txt(text, T.s16, color, lines = 1)
     }
 }
 

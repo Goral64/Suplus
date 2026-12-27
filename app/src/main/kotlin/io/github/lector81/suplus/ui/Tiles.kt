@@ -1,7 +1,9 @@
 package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,7 +45,13 @@ import io.github.lector81.suplus.core.HvacMode
 import io.github.lector81.suplus.core.Kind
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.Section
+import io.github.lector81.suplus.core.Tone
+import io.github.lector81.suplus.core.ValveAlert
+import io.github.lector81.suplus.core.valveWarning
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.isPower
+import io.github.lector81.suplus.core.phaseText
+import io.github.lector81.suplus.core.powerText
 import io.github.lector81.suplus.core.sectionOf
 import io.github.lector81.suplus.core.stepSetpoint
 import kotlinx.coroutines.delay
@@ -48,9 +60,12 @@ import java.time.LocalDateTime
 private const val GAP = 16
 private val SMALL = setOf(Section.SENSOR, Section.SWITCH, Section.POWER, Section.VALVE)
 
+/** To, czego potrzebuja kafelki oprocz samego kanalu. */
+class TileEnv(val settings: Settings, val now: LocalDateTime, val actions: Actions, val ask: (Question) -> Unit, val lamp: (Int) -> Unit, val mode: (Int) -> Unit)
+
 /** Sekcje z kafelkami. Uklad jak w SupLans: bramy i termostaty po pol szerokosci, rolety pol, czujniki i swiatla po cwierc. */
 @Composable
-fun Sections(list: List<ChannelView>, home: Boolean, width: Int, settings: Settings, now: LocalDateTime, actions: Actions, ask: (Question) -> Unit) {
+fun Sections(list: List<ChannelView>, home: Boolean, width: Int, env: TileEnv) {
     val groups = list.groupBy { sectionOf(it, home) }
     fun n(s: Section) = groups[s]?.size ?: 0
     val wide = width >= 900
@@ -83,35 +98,40 @@ fun Sections(list: List<ChannelView>, home: Boolean, width: Int, settings: Setti
         for (r in rows) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
             for ((s, share) in r) {
                 val w = (width * share).toInt() - (if (share < 1f) GAP else 0) - 40
-                Box(Modifier.weight(share).fillMaxHeight()) { SectionCard(s, groups.getValue(s), w, settings, now, actions, ask) }
+                Box(Modifier.weight(share).fillMaxHeight()) { SectionCard(s, groups.getValue(s), w, env) }
             }
         }
     }
 }
 
 @Composable
-private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, settings: Settings, now: LocalDateTime, actions: Actions, ask: (Question) -> Unit) {
+private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: TileEnv) {
+    val settings = env.settings
+    val actions = env.actions
     Column(Modifier.fillMaxWidth().fillMaxHeight().background(C.Card, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(s.title, T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, Modifier.weight(1f), lines = 1)
             if (s == Section.SHUTTER && list.size > 1) Btn({
-                ask(Question("Rolety", "Zamknąć wszystkie rolety w tej sekcji (${list.size})?", "Zamknij") { list.forEach { actions.send(Op.B, it.id) } })
+                env.ask(Question("Rolety", "Zamknąć wszystkie rolety w tej sekcji (${list.size})?", "Zamknij") { list.forEach { actions.send(Op.B, it.id) } })
             }, Modifier.size(190.dp, 36.dp), "Zamknij wszystkie", style = T.s16)
         }
         val window = s == Section.SHUTTER && settings.shutterWindow
-        val columns = if (window) (inner / 230).coerceIn(1, 5) else if (s == Section.SHUTTER) (if (inner >= 1000) 2 else 1) else if (inner >= 1000) 3 else if (inner >= 480) 2 else 1
+        val big = settings.bigTiles && (s == Section.SWITCH || s == Section.POWER || s == Section.VALVE)
+        val columns = if (big) (inner / 200).coerceIn(1, 6) else if (window) (inner / 230).coerceIn(1, 5) else if (s == Section.SHUTTER) (if (inner >= 1000) 2 else 1) else if (inner >= 1000) 3 else if (inner >= 480) 2 else 1
+        val cell = (inner - (columns - 1) * 12) / columns
         val gap = if (s == Section.SENSOR) 0 else if (s in SMALL || s == Section.SHUTTER && !window) 10 else 12
         Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
             for (chunk in list.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (v in chunk) key(v.id) {
                     Box(Modifier.weight(1f)) {
                         when (s) {
-                            Section.GATE -> GateTile(v, settings.gateConfirm, actions, ask)
-                            Section.HVAC -> HvacTile(v, actions)
+                            Section.GATE -> GateTile(v, cell >= 300, settings.gateConfirm, actions, env.ask)
+                            Section.HVAC -> HvacTile(v, cell - 28, actions) { env.mode(v.id) }
                             Section.SHUTTER -> if (window) ShutterTile(v, actions) else ShutterRow(v, actions)
-                            Section.SWITCH, Section.POWER, Section.VALVE -> SwitchRow(v, actions)
-                            Section.TEMP -> TempTile(v, now)
-                            Section.SENSOR -> SensorRow(v, now)
+                            Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, cell < 260, env)
+                            Section.METER -> MeterTile(v)
+                            Section.TEMP -> TempTile(v, env.now)
+                            Section.SENSOR -> SensorRow(v, cell >= 300, env.now)
                         }
                     }
                 }
@@ -122,14 +142,23 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, setting
 }
 
 @Composable
-internal fun TileBox(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxWidth().background(C.Tile, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+internal fun TileBox(frame: Color? = null, content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().background(C.Tile, RoundedCornerShape(16.dp)).frame(frame, 16).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+
+/** Kolorowa ramka: urzadzenie wlasnie dziala albo wymaga uwagi. */
+private fun Modifier.frame(color: Color?, radius: Int) = if (color == null) this else border(2.dp, color, RoundedCornerShape(radius.dp))
+
+@Composable
+private fun KindIcon(v: ChannelView, color: Color, size: Int = 20) = Box(Modifier.size((size + 2).dp), contentAlignment = Alignment.Center) {
+    Icon(Icons.of(v.func), null, Modifier.height(size.dp).widthIn(max = (size + 2).dp), tint = color)
+}
 
 private fun stateOf(v: ChannelView) = if (!v.online) "offline" else v.state
 
 @Composable
-private fun GateTile(v: ChannelView, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox {
+private fun GateTile(v: ChannelView, roomy: Boolean, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox(if (v.gate == Gate.OPEN || v.gate == Gate.PARTIAL) colorOf(v.tone) else null) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (roomy) Box(Modifier.padding(top = 2.dp)) { KindIcon(v, if (v.online) colorOf(v.tone) else C.Mut) }
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
         if (v.battery != null) Box(Modifier.padding(top = 7.dp)) { BatteryIcon(v.battery) }
         val short = if (v.gate == Gate.PARTIAL) (if (v.func == 90) "uchylone" else "uchylona") else stateOf(v).lowercase()
@@ -160,7 +189,7 @@ private fun GateTile(v: ChannelView, confirm: Boolean, actions: Actions, ask: (Q
 }
 
 @Composable
-private fun HvacTile(v: ChannelView, actions: Actions) = TileBox {
+private fun HvacTile(v: ChannelView, width: Int, actions: Actions, onMode: () -> Unit) = TileBox(workColor(v.work)) {
     // zmiany z przyciskow zbieramy przez chwile i wysylamy raz; na ekranie widac je od razu
     var wanted by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(wanted) {
@@ -175,35 +204,46 @@ private fun HvacTile(v: ChannelView, actions: Actions) = TileBox {
     val shown = wanted ?: v.set.lo
     fun step(d: Int) { wanted = stepSetpoint(v.func, wanted ?: v.set.lo, d) }  // biezacy stan: szybkie dotkniecia sie sumuja
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val tight = width < 250                                  // cztery termostaty obok bram na ekranie glownym
+    val color = workColor(v.work)
+    Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WorkIcon(v.work)
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
-        BatteryIcon(v.battery)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f)) { WorkChip(v.work) }
-        val mode = if (!v.online) "" else when (v.mode) {
+        if (!tight) BatteryIcon(v.battery)
+        val mode = when (v.mode) {
             HvacMode.OFF -> "Włącz"
             HvacMode.PROGRAM -> "Program"
             HvacMode.MANUAL -> "Ręcznie"
         }
         if (v.online) Btn(
-            { actions.send(Op.HOLD, v.id) }, Modifier.height(32.dp), mode, label = if (v.mode == HvacMode.OFF) "włącz termostat" else "wyłącz termostat",
-            style = T.s16, bg = C.Tile, fg = C.Mut, pad = PaddingValues(0.dp),
+            onMode, Modifier.height(32.dp), mode, label = "zmień tryb termostatu",
+            style = T.s16, pad = PaddingValues(horizontal = 9.dp),
         )
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Btn({ step(-5) }, Modifier.size(52.dp), "−", label = "chłodniej", style = T.s36, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt(if (active) fmt("%.1f°", shown / 10.0) else "--", T.s36, workColor(v.work) ?: C.Fg, lines = 1)
-            Txt(v.temp?.let { fmt("teraz %.1f°", it) } ?: "", T.s16, C.Mut, lines = 1)
+    // duza jest temperatura w pokoju; bez termometru zostaje na jej miejscu zadana
+    val set = if (active) fmt("%.1f°", shown / 10.0) else "--"
+    val temp = v.temp
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Txt(if (temp != null) fmt("%.1f°", temp) else set, if (tight) T.s36.copy(fontSize = 30.sp) else T.s36, color ?: if (v.online) C.Fg else C.Mut, lines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(workText(v.work), T.s16, color ?: C.Mut, Modifier.weight(1f, fill = false), lines = 1)
+                if (tight) BatteryIcon(v.battery)
+            }
         }
-        Btn({ step(5) }, Modifier.size(52.dp), "+", label = "cieplej", style = T.s36, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
+        val button = if (tight) 42 else 50
+        Btn({ step(-5) }, Modifier.size(button.dp), "−", label = "chłodniej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
+        Column(Modifier.width(if (tight) 54.dp else 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (temp != null) Txt(set, if (tight) T.s20.copy(fontSize = 18.sp) else T.s24, if (active) C.Fg else C.Mut, lines = 1)
+            Txt(if (active) "ustaw" else "", T.s16.copy(fontSize = 14.sp), C.Mut, lines = 1)
+        }
+        Btn({ step(5) }, Modifier.size(button.dp), "+", label = "cieplej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
     }
 }
 
 @Composable
 private fun ShutterRow(v: ChannelView, actions: Actions) {
-    val p = rememberPosition(v)
+    val p = rememberPosition(v.level)
     val shown = p.shown
     Row(
         Modifier.fillMaxWidth().height(60.dp).background(C.Tile, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp),
@@ -220,25 +260,61 @@ private fun ShutterRow(v: ChannelView, actions: Actions) {
     }
 }
 
+/** Swiatlo, wlacznik albo zawor: maly wiersz lub duzy kafelek. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SwitchRow(v: ChannelView, actions: Actions) {
+private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEnv) {
     // w zaworach SUPLA wartosc niezerowa oznacza zamkniety, dlatego stan bierzemy ze zdarzenia, a nie z samej wartosci
     val on = v.online && v.event == Event.ON
+    val alert = v.valve != ValveAlert.NONE
+    val light = v.light
+    val level = v.level
     val text = when {
         !v.online -> "offline"
+        alert -> v.valve.text
         v.kind == Kind.VALVE -> v.state
-        on && v.level != null && v.level!! > 0 -> "Wł. ${v.level}%"
+        on && level != null && level > 0 -> if (tight && !big) "$level%" else "Wł. $level%"
         else -> if (on) "Wł." else "Wył."
     }
-    val c = if (!v.online) C.Mut else if (on) C.Yellow else C.Fg
-    Row(
-        Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.Lit else C.Tile)
-            .clickable(enabled = v.online, role = Role.Button) { actions.send(Op.HOLD, v.id) }.padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Txt(v.name, T.s16, c, Modifier.weight(1f), lines = 1)
+    val (color, back) = when {
+        alert -> (if (v.valve == ValveAlert.MOTOR) C.Orange else C.Red) to C.LitAlert
+        !on -> null to C.Tile
+        v.kind == Kind.VALVE -> C.Blue to C.LitWater
+        v.func == 970 -> C.Heat to C.Lit
+        isPower(v.func) -> C.Green to C.LitPower
+        else -> C.Yellow to C.Lit
+    }
+    val rgb = light?.color
+    val glow = if (rgb != null && (light.glow ?: 0) > 0 && rgb != 0) Color(0xFF000000 or rgb.toLong()) else null
+    val open = if (light != null) ({ env.lamp(v.id) }) else null
+    val shape = RoundedCornerShape((if (big) 16 else 12).dp)
+    val base = Modifier.fillMaxWidth().ring(shape).clip(shape).background(back).frame(color, if (big) 16 else 12)
+        .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = open) {
+            val warning = if (on) "" else valveWarning(v.valve)
+            if (warning.isEmpty()) env.actions.send(Op.HOLD, v.id)
+            else env.ask(Question("Otworzyć: ${v.name}?", warning, "Otwórz") { env.actions.send(Op.A, v.id, 1) })
+        }
+    val name = if (v.online) C.Fg else C.Mut
+    val lampButton: @Composable () -> Unit = {
+        if (open != null) Btn(open, Modifier.size(36.dp), icon = Icons.Sliders, iconSize = 18, label = "ustaw światło: ${v.name}", bg = glow ?: C.Btn, fg = if (glow != null && glow.luminance() > 0.35f) C.Bg else C.Fg, shape = CircleShape, pad = PaddingValues(0.dp))
+    }
+    if (big) Column(base.height(104.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KindIcon(v, color ?: C.Mut, 22)
+            Txt(v.name, T.s16, name, Modifier.weight(1f), lines = 1)
+            BatteryIcon(v.battery)
+        }
+        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(text, if (alert) T.s20 else T.s24, color ?: C.Mut, Modifier.weight(1f), lines = 1)
+            lampButton()
+        }
+    }
+    else Row(base.height(50.dp).padding(start = 12.dp, end = if (open != null) 7.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KindIcon(v, color ?: C.Mut)
+        Txt(v.name, T.s16, name, Modifier.weight(1f), lines = 1)
         BatteryIcon(v.battery)
-        Txt(text, T.s16, c, lines = 1)
+        Txt(text, T.s16, color ?: name, lines = 1)
+        lampButton()
     }
 }
 
@@ -246,17 +322,21 @@ fun measureText(v: ChannelView): String =
     listOfNotNull(v.temp?.let { fmt("%.1f °C", it) }, v.hum?.let { fmt("%.0f%%", it) }).joinToString(" · ")
 
 @Composable
-private fun SensorRow(v: ChannelView, now: LocalDateTime) {
+private fun SensorRow(v: ChannelView, roomy: Boolean, now: LocalDateTime) {
     val measure = measureText(v)
     val old = v.old
+    val power = v.meter?.power
+    @Composable fun two(main: String, small: String, color: Color) = Column(horizontalAlignment = Alignment.End) {
+        Txt(main, T.s16, color, lines = 1)
+        Txt(small, T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1)
+    }
     Column {
         Row(Modifier.fillMaxWidth().height(43.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (roomy) KindIcon(v, if (v.online && v.tone != Tone.GREY) colorOf(v.tone) else C.Mut, 18)
             Txt(v.name, T.s16, modifier = Modifier.weight(1f), lines = 1)
             BatteryIcon(v.battery)
-            if (old != null) Column(horizontalAlignment = Alignment.End) {
-                Txt(old.state, T.s16, C.Mut, lines = 1)
-                Txt(seenText(old, now), T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1)
-            }
+            if (old != null) two(old.state, seenText(old, now), C.Mut)
+            else if (power != null) two(powerText(power), v.state, C.Fg)
             else if (v.online && measure.isNotEmpty()) Txt(measure, T.s16, lines = 1)
             else Txt(v.state.ifEmpty { "--" }, T.s16, colorOf(v.tone), lines = 1)
         }
@@ -264,9 +344,28 @@ private fun SensorRow(v: ChannelView, now: LocalDateTime) {
     }
 }
 
+/** Licznik energii: duza moc, pod nia napiecie i prad (przy trzech fazach kazda osobno) oraz zuzycie. */
+@Composable
+private fun MeterTile(v: ChannelView) = TileBox {
+    val m = v.meter
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        KindIcon(v, C.Yellow, 22)
+        Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+    }
+    Txt(m?.power?.let { powerText(it) } ?: v.state, T.s36, lines = 1)
+    val phases = m?.phases ?: emptyList()
+    if (phases.size == 1) Txt(phaseText(phases[0], false), T.s16, C.Mut, lines = 1)
+    else for (p in phases) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Txt("L${p.number}", T.s16, C.Blue, lines = 1)
+        Txt(phaseText(p, true), T.s16, C.Mut, lines = 1)
+    }
+    if (m?.power != null) Txt(v.state, T.s16, C.Mut, lines = 1)
+}
+
 @Composable
 private fun TempTile(v: ChannelView, now: LocalDateTime) = TileBox {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        KindIcon(v, if (v.online) C.Blue else C.Mut, 22)
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
         BatteryIcon(v.battery, percent = true)
         if (!v.online) Chip("offline", C.Mut)

@@ -17,6 +17,7 @@ data class Settings(
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
+    val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
     val inverted: Set<Int> = emptySet(),
     val outdoor: Int = 0,
@@ -41,6 +42,8 @@ data class Settings(
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
 
+    val bigTiles: Boolean = false,                           // swiatla, wlaczniki i zawory: duze kafelki
+    val byLocation: Boolean = false,                         // zakladki wedlug lokalizacji z SUPLA zamiast rodzaju
     val shutterWindow: Boolean = false,                      // rolety: false = pasek, true = okno z roleta
 
     val voice: Boolean = true,                               // ikona mikrofonu
@@ -73,6 +76,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("email", s.email)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
+            putString("order", s.order.joinToString(","))
             putString("hid", s.hidden.joinToString(","))
             putString("inv", s.inverted.joinToString(","))
             putInt("outd", s.outdoor)
@@ -93,6 +97,8 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
             putBoolean("swin", s.shutterWindow)
+            putBoolean("big", s.bigTiles)
+            putBoolean("byloc", s.byLocation)
             putBoolean("voice", s.voice)
             putBoolean("wake", s.wakeWord)
             putBoolean("vinfo", s.voiceInfo)
@@ -139,6 +145,7 @@ class SettingsStore(context: Context) : PinStore {
             email = prefs.getString("email", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
+            order = ids("order"),
             hidden = ids("hid").toSet(),
             inverted = ids("inv").toSet(),
             outdoor = prefs.getInt("outd", 0),
@@ -159,6 +166,8 @@ class SettingsStore(context: Context) : PinStore {
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
             shutterWindow = prefs.getBoolean("swin", d.shutterWindow),
+            bigTiles = prefs.getBoolean("big", d.bigTiles),
+            byLocation = prefs.getBoolean("byloc", d.byLocation),
             voice = prefs.getBoolean("voice", d.voice),
             wakeWord = prefs.getBoolean("wake", d.wakeWord),
             voiceInfo = prefs.getBoolean("vinfo", d.voiceInfo),

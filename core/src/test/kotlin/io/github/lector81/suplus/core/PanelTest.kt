@@ -52,6 +52,23 @@ class PanelTest {
     }
 
     @Test
+    fun kolejnoscWZakladkach() {
+        val all = listOf(ch(1, 140), ch(2, 110), ch(3, 140), ch(4, 60, parent = 1), ch(5, 140), ch(6, 110))
+        fun lights(o: List<Int>) = channelsFor(Tab.LIGHTS, ordered(all, o), emptyList(), emptySet()).map { it.id }
+        assertEquals(listOf(1, 3, 5), lights(emptyList()))
+        val one = moved(all, emptyList(), 5, -1, false)          // przeskakuje rolete i czujnik podrzedny
+        assertEquals(listOf(1, 5, 3), lights(one))
+        val two = moved(all, one, 5, -1, false)
+        assertEquals(listOf(5, 1, 3), lights(two))
+        assertEquals(two, moved(all, two, 5, -1, false))         // juz pierwszy
+        assertEquals(two, moved(all, two, 99, 1, false))
+        assertEquals(listOf(2, 6), channelsFor(Tab.SHUTTERS, ordered(all, two), emptyList(), emptySet()).map { it.id })
+        // nowy kanal trafia na koniec, a chwilowo niewidoczny nie traci wpisu
+        assertEquals(listOf(5, 1, 3, 7), ordered(all + ch(7, 140), two).filter { it.func == 140 }.map { it.id })
+        assertTrue(6 in moved(all.dropLast(1), two, 1, 1, false))
+    }
+
+    @Test
     fun gniazdkaOsobnoOdSwiatel() {
         val tabs = mapOf(130 to Tab.POWER, 960 to Tab.POWER, 970 to Tab.POWER, 140 to Tab.LIGHTS, 300 to Tab.LIGHTS, 180 to Tab.LIGHTS, 200 to Tab.LIGHTS, 500 to Tab.OTHER)
         for ((func, tab) in tabs) assertEquals(tab, tabOf(ch(1, func)), "funkcja $func")

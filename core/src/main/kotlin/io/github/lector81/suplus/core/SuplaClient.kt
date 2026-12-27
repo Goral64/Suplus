@@ -252,13 +252,23 @@ class SuplaClient(
     private fun command(s: SuplaSession, q: Ev.Command) {
         val c = s.find(q.id) ?: return listener.onMessage("Kanał: niedostępny")
         val name = c.caption.ifBlank { funcName(c.func) }
-        val d = decide(c, inverted(c.id), q.op)
+        val d = decide(c, inverted(c.id), q.op, sure = q.param == 1)
         if (d.action == 0) return listener.onMessage("$name: ${d.why}")
         val done = when (q.op) {
             Op.SET -> {
                 if (kindOf(c.func) == Kind.SHUTTER) s.shutPartially(c.id, q.param)
                 else s.setBrightness(c.id, q.param, c.func == 190, c.func == 185 || c.func == 205)
                 "ustawiam ${q.param}%"
+            }
+
+            Op.COLOR -> {
+                s.setColor(c.id, q.param, q.param ushr 24, hasWarmth(c.func))
+                "ustawiam kolor"
+            }
+
+            Op.WHITE -> {
+                s.setWarmth(c.id, q.param)
+                "ustawiam barwę bieli"
             }
 
             Op.TEMP -> {

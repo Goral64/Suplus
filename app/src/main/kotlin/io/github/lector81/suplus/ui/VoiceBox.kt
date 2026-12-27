@@ -2,8 +2,6 @@ package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +43,7 @@ fun VoiceBox(state: VoiceState, actions: Actions) = Shade(actions::closeVoice) {
         }
     }
     Column(
-        Modifier.width(720.dp).background(C.Card, RoundedCornerShape(28.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(36.dp),
+        Modifier.width(720.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(36.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val heard = (state as? VoiceState.Reply)?.heard.orEmpty()

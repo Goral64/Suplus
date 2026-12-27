@@ -59,9 +59,7 @@ class ZgodnoscTest {
                         val v = (0..7).joinToString("") { "%02x".format(c.byte(it)) }
                         listOf(c.id, c.func, if (c.online) 1 else 0, if (c.hasSensor) 1 else 0, v, c.sub0, c.sub1, c.thermoId, c.parentId, c.caption).joinToString("|")
                     }
-                    // Swiadoma roznica: roleta 104 ma w paczce E stan 3 (uspione urzadzenie). SupLans uznaje go za polaczony, Suplus za offline.
-                    val same = want.map { it.replace("104|110|1|0|2425262728292a2b", "104|110|0|0|2425262728292a2b") }
-                    assertEquals(same, got, l[1])
+                    assertEquals(want, got, l[1])
                     checked++
                 }
             }
@@ -97,7 +95,8 @@ class ZgodnoscTest {
             assertEquals(r[18], listOf(b(s.ok), b(s.cool), b(s.dual), if (s.ok) s.lo else 0, if (s.ok) s.hi else 0).joinToString(","), m)
             assertEquals(r[19].toInt(), if (kindOf(c.func) == Kind.HVAC) hvacMode(c).ordinal else 0, m)
             assertEquals(r[20] == "1", canWarn(c.func), m)
-            assertContentEquals(r.drop(21), Op.entries.map { o -> decide(c, inv, o).let { "${it.action}|${it.why}" } }, m)
+            // Swiadoma roznica: po zalaniu i recznym zamknieciu Suplus nie otwiera zaworu
+            if (valveBlock(valveAlert(c)).isEmpty()) assertContentEquals(r.drop(21), Op.entries.take(8).map { o -> decide(c, inv, o).let { "${it.action}|${it.why}" } }, m)
         }
     }
 

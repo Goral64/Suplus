@@ -4,20 +4,40 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.lector81.suplus.core.Battery
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
+import io.github.lector81.suplus.core.Meter
+import io.github.lector81.suplus.core.Phase
 import io.github.lector81.suplus.core.Reading
+import io.github.lector81.suplus.core.colorParam
 import io.github.lector81.suplus.core.Units
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.SuplaChannel
@@ -78,9 +98,20 @@ class EkranyTest {
         SuplaChannel(26, 420, true, value = 1L shl 8, caption = "Łazienka"),
         SuplaChannel(27, 420, false, caption = "Garaż"),
         SuplaChannel(28, 230, false, caption = "Okno – strych", battery = Battery(null, true)),
+        SuplaChannel(32, 205, true, value = 60L or (80L shl 8) or (0xFFL shl 16) or (0x40L shl 24) or (0x00L shl 32) or (30L shl 56), caption = "Taśma LED"),
+        SuplaChannel(33, 180, true, value = 45, caption = "Stół"),
+        SuplaChannel(34, 500, true, value = 1L or (1L shl 8), caption = "Zawór ogrodu"),
+        SuplaChannel(35, 500, true, value = 0, caption = "Zawór gazu"),
+        SuplaChannel(36, 310, true, value = 12_345L shl 8, caption = "Gniazdko pralki", meter = Meter(37.1, listOf(Phase(1, 243.1, 0.29, 37.1)))),
+        SuplaChannel(37, 310, true, value = 987_654L shl 8, caption = "Licznik główny", meter = Meter(1922.0, listOf(Phase(1, 231.0, 2.1, 480.0), Phase(2, 229.5, 6.2, 1420.0), Phase(3, 233.2, 0.11, 22.0)))),
+        SuplaChannel(38, 310, true, value = 4_200L shl 8, caption = "Stary licznik"),
         SuplaChannel(30, 40, true, value = 21.4.toRawBits(), parentId = 3),
         SuplaChannel(31, 40, true, value = 19.6.toRawBits(), parentId = 4, battery = Battery(64, false)),
-    )
+    ).map { c ->
+        val place = listOf("Salon" to listOf(3, 5, 12, 14, 19, 20, 30, 32, 33, 25), "Kuchnia" to listOf(6, 9, 36), "Sypialnia" to listOf(4, 7, 31), "Łazienka" to listOf(10, 26), "Pokój dzieci" to listOf(8, 28), "Wejście i ogród" to listOf(1, 2, 13, 15, 16, 17, 34)).withIndex()
+            .firstOrNull { c.id in it.value.second }
+        if (place == null) c.copy(locationId = 99, location = "Garaż") else c.copy(locationId = place.index + 1, location = place.value.first)
+    }
     private val at = LocalDateTime.of(2026, 12, 21, 14, 32).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val views = viewsOf(raw, emptySet(), mapOf(22 to Reading(8.5.toRawBits(), at)))
     private val sent = ArrayList<String>()
@@ -113,6 +144,132 @@ class EkranyTest {
     private fun shot(name: String) = rule.onRoot().captureRoboImage("../docs/$name.png")
 
     @Test fun glowny() { show(); shot("ekran-glowny") }
+    // ---- 0.3.0 ----
+    private fun set(f: Settings.() -> Settings) = state.copy(settings = state.settings.f())
+    private val big = set { copy(bigTiles = true) }
+    private val rooms = set { copy(byLocation = true) }
+
+    @Test fun duzeKafelki() { show(big, Tab.LIGHTS); shot("ekran-duze-kafelki") }
+    @Test fun glownyDuzeKafelki() { show(big); shot("ekran-glowny-duze") }
+    @Test fun swiatla() { show(tab = Tab.LIGHTS); shot("ekran-swiatla") }
+
+    /** Zibi_007: wiele swiatel na jednym ekranie. */
+    @Test fun wieleSwiatel() {
+        val many = (1..36).map { SuplaChannel(500 + it, 140, true, value = (if (it % 4 == 0) 1 else 0).toLong(), caption = "Światło $it") }
+        show(state.copy(channels = viewsOf(many, emptySet())), Tab.LIGHTS)
+        shot("ekran-36-swiatel")
+        rule.onNodeWithText("Światło 30").assertIsDisplayed()
+    }
+
+    @Test
+    fun lokalizacje() {
+        show(rooms)
+        rule.onNodeWithText("Rolety").assertDoesNotExist()
+        rule.onNodeWithText("Pokój dzieci").assertIsDisplayed()
+        shot("ekran-glowny-lokalizacje")
+        rule.onNodeWithText("Garaż").performClick()
+        rule.onNodeWithText("Pompa obiegowa").assertExists()
+        rule.onNodeWithText("Ogród").assertDoesNotExist()
+    }
+
+    @Test fun lokalizacjaSalon() { rule.setContent { PanelScreen(rooms, actions, Tab.ROOM, startRoom = 1) }; shot("ekran-lokalizacja") }
+
+    @Test
+    fun zawory() {
+        show(tab = Tab.OTHER)
+        shot("ekran-zawory")
+        rule.onNodeWithText("Zalanie").assertIsDisplayed()
+        rule.onNodeWithText("Otwarty").assertIsDisplayed()
+        rule.onNodeWithText("Zawór gazu").performClick()                          // zamkniecie: bez pytania
+        assertEquals(listOf("HOLD 35 0"), sent)
+        rule.onNodeWithText("Zawór ogrodu").performClick()                        // po zalaniu: ostrzezenie i pytanie
+        shot("okno-zaworu")
+        assertEquals(1, sent.size)
+        rule.onNodeWithText("Anuluj").performClick()
+        assertEquals(1, sent.size)
+        rule.onNodeWithText("Zawór ogrodu").performClick()
+        rule.onNodeWithText("Otwórz").performClick()
+        assertEquals("A 34 1", sent.last())
+    }
+
+    @Test
+    fun kolorSwiatla() {
+        show(tab = Tab.LIGHTS)
+        rule.onNodeWithContentDescription("ustaw światło: Taśma LED").performClick()
+        shot("okno-koloru")
+        rule.onNodeWithContentDescription("kolor czerwony").performClick()
+        val field = rule.onNodeWithContentDescription("pole wyboru koloru")
+        field.performTouchInput { down(Offset(width * 0.1f, 0f)); moveTo(Offset(width / 3f, 1f)) }
+        assertEquals(1, sent.size)                                               // kolor z pola dopiero po puszczeniu
+        field.performTouchInput { up() }
+        rule.onNodeWithContentDescription("Barwa bieli, 30%").performTouchInput { click(Offset(width * 0.905f, centerY)) }
+        assertEquals("COLOR 32 ${colorParam(0xFF0000, 80)}", sent[0])
+        val rgb = sent[1].substringAfterLast(' ').toInt()
+        assertEquals(80, rgb ushr 24)
+        assertEquals(true, (rgb shr 8 and 255) > 240 && (rgb and 255) < 20 && (rgb shr 16 and 255) < 20)
+        assertEquals(listOf("WHITE 32 90"), sent.drop(2))
+        rule.onNodeWithText("Gotowe").performClick()
+        rule.onNodeWithText("Gotowe").assertDoesNotExist()
+        rule.onNodeWithText("Ogród").performClick()
+        assertEquals("HOLD 15 0", sent.last())
+    }
+
+    @Test fun sciemniacz() { show(tab = Tab.LIGHTS); rule.onNodeWithContentDescription("ustaw światło: Stół").performClick(); rule.onNodeWithContentDescription("pole wyboru koloru").assertDoesNotExist(); shot("okno-sciemniacza") }
+
+    @Test
+    fun liczniki() {
+        show(tab = Tab.SENSORS)
+        for (t in listOf("37 W", "1922 W", "243 V · 0,29 A", "230 V · 6,20 A · 1420 W", "42,00 kWh")) rule.onNodeWithText(t).assertExists()
+    }
+
+    @Test fun podpowiedzOdwroconego() { show(set { copy(inverted = setOf(1), favourites = emptyList()) }, Tab.PANEL, Page.CHANNELS); rule.onNodeWithText("Sprawdź, czy ten czujnik", substring = true).assertExists() }
+
+    // ---- pilot ----
+    private object Keys : InputModeManager {
+        override val inputMode = InputMode.Keyboard
+        override fun requestInputMode(inputMode: InputMode) = true
+    }
+    private fun remote(ui: UiState = state, tab: Tab = Tab.HOME) = rule.setContent { CompositionLocalProvider(LocalInputModeManager provides Keys) { PanelScreen(ui, actions, tab) } }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun press(keys: List<Key>) { for (k in keys) rule.onAllNodes(isFocused()).onLast().performKeyInput { pressKey(k) }; rule.waitForIdle() }
+
+    @Test
+    fun pilotSwiatla() {
+        remote(tab = Tab.LIGHTS)
+        rule.onNodeWithText("Ogród").requestFocus()
+        shot("pilot-swiatla")
+        press(listOf(Key.DirectionCenter))
+        assertEquals(listOf("HOLD 15 0"), sent)
+        press(listOf(Key.DirectionLeft))
+        rule.onNodeWithText("Salon").assertIsFocused()
+    }
+
+    @Test
+    fun pilotRoleta() {
+        remote(set { copy(shutterWindow = true) }, Tab.SHUTTERS)
+        val salon = rule.onNodeWithContentDescription("Kuchnia, zamknięte w 60%")
+        salon.requestFocus()
+        press(listOf(Key.DirectionCenter, Key.DirectionUp, Key.DirectionUp, Key.DirectionUp))
+        assertEquals(emptyList<String>(), sent)
+        rule.onNodeWithText("45%").assertIsDisplayed()
+        shot("pilot-roleta")
+        press(listOf(Key.DirectionCenter))
+        assertEquals(listOf("SET 6 45"), sent)
+    }
+
+    @Test
+    fun pilotNieWychodziZPytania() {
+        remote()
+        rule.onAllNodesWithText("Otwórz").onFirst().performClick()
+        rule.onNodeWithText("Anuluj").assertIsFocused()
+        press(listOf(Key.DirectionDown, Key.DirectionLeft, Key.DirectionUp))
+        rule.onNodeWithText("Anuluj").assertIsFocused()
+        shot("pilot-pytanie")
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        assertEquals(listOf("A 1 0"), sent)
+    }
+
     @Test fun rolety() { show(tab = Tab.SHUTTERS); shot("ekran-rolety") }
     @Test fun klimat() {
         show(tab = Tab.CLIMATE)
@@ -174,7 +331,7 @@ class EkranyTest {
         assertEquals(listOf("mute"), sent)
     }
     @Test fun panel() { show(tab = Tab.PANEL); shot("panel-stan") }
-    @Test @Config(qualifiers = "w1280dp-h1500dp-land-mdpi") fun panelRolety() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Okno z roletą").assertIsDisplayed(); shot("panel-rolety") }
+    @Test fun panelRolety() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Okno z roletą").performScrollTo().assertIsDisplayed(); shot("panel-rolety") }
     @Test fun panelEkran() { show(tab = Tab.PANEL, page = Page.DISPLAY); shot("panel-ekran") }
     @Test fun panelKanaly() { show(tab = Tab.PANEL, page = Page.CHANNELS); shot("panel-kanaly") }
     @Test fun panelOstrzezenia() { show(state.copy(settings = state.settings.copy(warnQuiet = true)), Tab.PANEL, Page.WARNING); shot("panel-ostrzezenia") }
@@ -240,6 +397,44 @@ class EkranyTest {
         rule.onNodeWithContentDescription("stop: Kuchnia").performClick()
         rule.onNodeWithText("Ogród").performClick()
         assertEquals(listOf("A 6 0", "STOP 6 0", "HOLD 15 0"), sent)
+    }
+
+    /** Yepestis: kolejnosc kanalow w zakladkach. */
+    @Test
+    fun kolejnoscKanalow() {
+        var ui by mutableStateOf(set { copy(favourites = emptyList()) })
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.CHANNELS) }
+        rule.onNodeWithText("Przywróć kolejność z SUPLA").assertDoesNotExist()
+        rule.onAllNodesWithContentDescription("niżej w zakładce").onFirst().performClick()   // Brama wjazdowa pod Furtke
+        rule.onNodeWithText("Przywróć kolejność z SUPLA").assertIsDisplayed()
+        shot("panel-kolejnosc")
+        rule.onNodeWithText("Bramy").performClick()
+        val gate = rule.onNodeWithText("Brama wjazdowa").fetchSemanticsNode().positionInRoot
+        val door = rule.onNodeWithText("Furtka").fetchSemanticsNode().positionInRoot
+        assertEquals(true, door.y < gate.y || door.x < gate.x)
+        ui = ui.copy(settings = ui.settings.copy(order = emptyList()))
+        rule.waitForIdle()
+        assertEquals(true, rule.onNodeWithText("Brama wjazdowa").fetchSemanticsNode().positionInRoot.x < rule.onNodeWithText("Furtka").fetchSemanticsNode().positionInRoot.x)
+    }
+
+    @Test
+    fun trybTermostatu() {
+        show(tab = Tab.CLIMATE)
+        rule.onNodeWithText("Program").performClick()
+        shot("okno-trybu")
+        rule.onNodeWithText("Program tygodniowy").performClick()                 // obecny tryb: nic nie wysyla
+        assertEquals(emptyList<String>(), sent)
+        rule.onAllNodesWithText("Ręcznie").onFirst().performClick()
+        rule.onNodeWithText("Program tygodniowy").performClick()
+        rule.onNodeWithText("Program tygodniowy").assertDoesNotExist()
+        rule.onAllNodesWithText("Włącz").onFirst().performClick()
+        rule.onNodeWithText("Program tygodniowy").performClick()
+        assertEquals(2, sent.size)
+        assertEquals(true, sent.all { it.startsWith("PROGRAM ") })
+        rule.onNodeWithText("Program").performClick()
+        rule.onAllNodesWithText("Wyłączony").onLast().performClick()
+        assertEquals(true, sent.last().startsWith("B "))
     }
 
     @Test

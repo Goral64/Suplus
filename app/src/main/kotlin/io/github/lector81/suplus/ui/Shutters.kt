@@ -51,10 +51,10 @@ internal class Position {
 }
 
 @Composable
-internal fun rememberPosition(v: ChannelView): Position {
-    val p = remember { Position().apply { level = v.level } }
-    LaunchedEffect(v.level) {
-        p.level = v.level
+internal fun rememberPosition(level: Int?): Position {
+    val p = remember { Position().apply { this.level = level } }
+    LaunchedEffect(level) {
+        p.level = level
         p.target = null
     }
     LaunchedEffect(p.target) {
@@ -75,7 +75,7 @@ internal fun ShutterButtons(v: ChannelView, actions: Actions) {
 /** Roleta jako okno, w ktorym przesuwa sie jej dolna krawedz. */
 @Composable
 internal fun ShutterTile(v: ChannelView, actions: Actions) = TileBox {
-    val p = rememberPosition(v)
+    val p = rememberPosition(v.level)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(v.name, T.s20, if (v.online) C.Fg else C.Mut, Modifier.weight(1f), lines = 1)
         BatteryIcon(v.battery)
@@ -129,7 +129,8 @@ private fun ShutterWindow(v: ChannelView, p: Position, onSet: (Int) -> Unit) {
     }
     val shown = p.shown
     Canvas(
-        Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(10.dp)).then(touch).semantics {
+        Modifier.fillMaxWidth().height(160.dp)
+            .adjustable(RoundedCornerShape(10.dp), v.online, !side, { p.target ?: p.level ?: 0 }, { p.drag = it }, onSet).clip(RoundedCornerShape(10.dp)).then(touch).semantics {
             contentDescription = "${v.name}, ${shown?.let { "zamknięte w $it%" } ?: "położenie nieznane"}"
             if (shown != null) progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..100f)
             if (v.online) setProgress { set(it.roundToInt().coerceIn(0, 100)); true }
