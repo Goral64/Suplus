@@ -187,7 +187,7 @@ class EkranyTest {
         field.performTouchInput { down(Offset(width * 0.1f, 0f)); moveTo(Offset(width / 3f, 1f)) }
         assertEquals(1, sent.size)                                               // kolor z pola dopiero po puszczeniu
         field.performTouchInput { up() }
-        rule.onNodeWithContentDescription("Barwa bieli, 30%").performTouchInput { click(Offset(width * 0.9f, centerY)) }
+        rule.onNodeWithContentDescription("Barwa bieli, 30%").performTouchInput { click(Offset(width * 0.905f, centerY)) }
         assertEquals("COLOR 32 ${colorParam(0xFF0000, 80)}", sent[0])
         val rgb = sent[1].substringAfterLast(' ').toInt()
         assertEquals(80, rgb ushr 24)
@@ -207,7 +207,7 @@ class EkranyTest {
         for (t in listOf("37 W", "1922 W", "243 V · 0,29 A", "230 V · 6,20 A · 1420 W", "42,00 kWh")) rule.onNodeWithText(t).assertExists()
     }
 
-    @Test fun podpowiedzOdwroconego() { show(set { copy(inverted = setOf(1)) }, Tab.PANEL, Page.CHANNELS); rule.onNodeWithText("Sprawdź, czy ten czujnik", substring = true).assertExists() }
+    @Test fun podpowiedzOdwroconego() { show(set { copy(inverted = setOf(1), favourites = emptyList()) }, Tab.PANEL, Page.CHANNELS); rule.onNodeWithText("Sprawdź, czy ten czujnik", substring = true).assertExists() }
 
     // ---- pilot ----
     private object Keys : InputModeManager {
@@ -316,7 +316,7 @@ class EkranyTest {
         assertEquals(listOf("mute"), sent)
     }
     @Test fun panel() { show(tab = Tab.PANEL); shot("panel-stan") }
-    @Test @Config(qualifiers = "w1280dp-h1500dp-land-mdpi") fun panelRolety() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Okno z roletą").assertIsDisplayed(); shot("panel-rolety") }
+    @Test @Config(qualifiers = "w1280dp-h1900dp-land-mdpi") fun panelRolety() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Okno z roletą").assertIsDisplayed(); shot("panel-rolety") }
     @Test fun panelEkran() { show(tab = Tab.PANEL, page = Page.DISPLAY); shot("panel-ekran") }
     @Test fun panelKanaly() { show(tab = Tab.PANEL, page = Page.CHANNELS); shot("panel-kanaly") }
     @Test fun panelOstrzezenia() { show(state.copy(settings = state.settings.copy(warnQuiet = true)), Tab.PANEL, Page.WARNING); shot("panel-ostrzezenia") }
