@@ -161,6 +161,7 @@ class EkranyTest {
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
         override fun enableWakeWord() { sent += "wake" }
+        override fun enableCamera() { sent += "kamera" }
         override fun closeVoice() { sent += "close" }
         override fun runVoice(commands: List<VoiceCommand>) { commands.forEach { sent += "${it.op} ${it.id} ${it.param}" } }
     }
@@ -304,6 +305,31 @@ class EkranyTest {
         show(set { copy(hideOffline = 168) }.copy(away = away), Tab.PANEL, Page.CHANNELS)
         rule.onNode(hasSetTextAction()).performTextInput("piwnica")
         rule.onNodeWithText("Offline co najmniej od 13.12, dlatego ukryty").assertExists()
+    }
+
+    @Test
+    fun rozjasnianieCzujnikiem() {
+        var changed = state.settings
+        val own = object : Actions by actions { override fun change(f: (Settings) -> Settings) { changed = f(changed) } }
+        rule.setContent { PanelScreen(state, own, Tab.PANEL, Page.CHANNELS) }
+        rule.onNode(hasSetTextAction()).performTextInput("ruch")
+        rule.onNodeWithText("Rozjaśniaj ekran").performClick()
+        assertEquals(setOf(11), changed.wakeBy)
+    }
+
+    @Test
+    fun rozjasnianieKamera() {
+        var ui by mutableStateOf(state.copy(hasCamera = true))
+        rule.setContent { PanelScreen(ui, actions, Tab.PANEL, Page.DISPLAY) }
+        rule.onNodeWithText("Duża").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kamera tabletu").performScrollTo().performClick()
+        assertEquals(listOf("kamera"), sent)                                     // najpierw zgoda Androida
+        ui = set { copy(camera = true, wakeBy = setOf(11)) }.copy(hasCamera = true)
+        rule.onNodeWithText("Duża").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Ekran rozjaśnia: Ruch – garaż.", substring = true).assertExists()
+        shot("panel-rozjasnianie")
+        ui = state
+        rule.onNodeWithText("Kamera tabletu").assertDoesNotExist()
     }
 
     // ---- pilot ----
