@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotDisplayed
+import io.github.lector81.suplus.core.Scene
+import io.github.lector81.suplus.core.Group
+import java.time.LocalDate
+import java.time.ZonedDateTime
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -138,6 +142,8 @@ class EkranyTest {
         override fun testSound() = Unit
         override fun checkUpdate() = Unit
         override fun installUpdate() = Unit
+        override fun group(op: Op, id: Int, param: Int) { sent += "grupa $op $id $param" }
+        override fun scene(id: Int, run: Boolean) { sent += "scena $id $run" }
         override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
@@ -460,13 +466,83 @@ class EkranyTest {
         var ui by mutableStateOf(state.copy(settings = state.settings.copy(city = ""), cities = CitySearch.Found(listOf(City("Poznań", "Województwo wielkopolskie, Polska", 52.40692, 16.92993), City("Poznań", "Województwo lubelskie, Polska", 51.1, 22.3)))))
         val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
         rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
-        rule.onNodeWithText("Z pogody").performScrollTo()
+        rule.onNodeWithText("Taras  ▾").performScrollTo()
         shot("panel-pogoda")
         rule.onNodeWithText("Poznań · Województwo wielkopolskie, Polska").performClick()
         assertEquals("Poznań", ui.settings.city)
         assertEquals(52.41f, ui.settings.cityLat, 0.01f)
-        rule.onNodeWithText("Z pogody").performScrollTo().performClick()
+        rule.onNodeWithText("Taras  ▾").performScrollTo().performClick()
+        rule.onNodeWithText("Piwnica · offline").assertIsDisplayed()
+        shot("okno-termometru")
+        rule.onNodeWithText("Z pogody · -1,2°").performClick()
         assertEquals(0, ui.settings.outdoor)
+        rule.onNodeWithText("Z pogody  ▾").assertExists()
+    }
+
+    // ---- 0.5.0: sceny, grupy, wygaszacz ----
+    private val more get() = state.copy(
+        scenes = listOf(Scene(1, "Dobranoc"), Scene(2, "Wyjście z domu", ZonedDateTime.of(state.now, ZoneId.systemDefault()).toInstant().toEpochMilli() + 12_000), Scene(3, "Kino domowe"), Scene(4, "Poranek")),
+        groups = listOf(Group(1, 140, "Światła na parterze", setOf(14, 15)), Group(2, 110, "Rolety", setOf(5, 6, 7, 8)), Group(3, 420, "Ogrzewanie", setOf(3, 4)), Group(4, 20, "Bramy", setOf(1)), Group(5, 500, "Zawory", setOf(18, 34, 35)), Group(6, 130, "Gniazdka", setOf(19, 20))),
+    )
+
+    @Test
+    fun sceny() {
+        show(more, Tab.SCENES)
+        shot("ekran-sceny")
+        rule.onNodeWithText("Trwa, jeszcze 12 s").assertIsDisplayed()
+        rule.onAllNodesWithText("Uruchom").onFirst().performClick()
+        rule.onNodeWithText("Przerwij").performClick()
+        assertEquals(listOf("scena 1 true", "scena 2 false"), sent)
+    }
+
+    @Test
+    fun grupy() {
+        show(more, Tab.GROUPS)
+        shot("ekran-grupy")
+        rule.onAllNodesWithText("Włącz").onFirst().performClick()
+        assertEquals(listOf("grupa A 1 0"), sent)
+        rule.onNodeWithText("Impuls").performClick()                              // bramy zawsze pytaja
+        assertEquals(1, sent.size)
+        rule.onNodeWithText("Wyślij").performClick()
+        assertEquals("grupa HOLD 4 0", sent.last())
+        rule.onNodeWithText("Otwórz").performClick()                              // zawor po zalaniu: ostrzezenie
+        rule.onNodeWithText("zalania", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Otwórz").onLast().performClick()
+        assertEquals("grupa A 5 1", sent.last())
+    }
+
+    @Test
+    fun bezScenIGrupNieMaZakladek() {
+        show()
+        rule.onNodeWithText("Sceny").assertDoesNotExist()
+        rule.onNodeWithText("Grupy").assertDoesNotExist()
+    }
+
+    private val forecast = Weather(7.3, 3, true, listOf(Day(LocalDate.of(2026, 12, 20), 3, 9.0, 5.0), Day(LocalDate.of(2026, 12, 21), 3, 8.2, 3.6), Day(LocalDate.of(2026, 12, 22), 61, 6.0, 3.0), Day(LocalDate.of(2026, 12, 23), 2, 5.0, -0.2), Day(LocalDate.of(2026, 12, 24), 73, 1.0, -3.0), Day(LocalDate.of(2026, 12, 25), 0, -1.0, -6.0)))
+    private fun saver(n: Int) = set { copy(saver = n, outdoor = 0) }.copy(asleep = true, weather = forecast)
+    @Test fun wygaszaczZegar() { show(saver(1)); shot("wygaszacz-zegar") }
+    @Test fun wygaszaczPogoda() { show(saver(2)); shot("wygaszacz-pogoda") }
+    @Test fun wygaszaczPrognoza() { show(saver(3)); rule.onNodeWithText("Dzisiaj").assertIsDisplayed(); shot("wygaszacz-prognoza") }
+    @Test fun wygaszaczBezInternetu() { show(saver(3).copy(weather = null)); rule.onNodeWithText("Dzisiaj").assertDoesNotExist() }
+    @Test fun wygaszaczOstrzezenie() { show(saver(1).copy(warnings = listOf(Warning("Brama wjazdowa", "od 12 min")))); rule.onNodeWithText("Dom").assertExists() }
+    @Test @Config(qualifiers = "w960dp-h540dp-land-mdpi") fun wygaszaczNiski() { show(saver(3)); shot("wygaszacz-niski") }
+
+    @Test
+    fun wygaszaczWybor() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
+        rule.onNodeWithText("Zegar z prognozą").performScrollTo().performClick()
+        assertEquals(3, ui.settings.saver)
+        shot("panel-wygaszacz")
+        ui = ui.copy(settings = ui.settings.copy(dimLevel = 0))
+        rule.onNodeWithText("Przy jasności 0%", substring = true).assertExists()
+    }
+
+    @Test
+    fun prognoza() {
+        val w = parseWeather("""{"current":{"temperature_2m":7.3,"weather_code":3,"is_day":1},"daily":{"time":["2026-12-27","2026-12-28"],"weather_code":[3,61],"temperature_2m_max":[8.1,6.0],"temperature_2m_min":[4.0,null]}}""")
+        assertEquals(listOf(Day(LocalDate.of(2026, 12, 27), 3, 8.1, 4.0)), w.days)
     }
 
     @Test

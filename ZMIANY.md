@@ -1,5 +1,11 @@
 # Co się zmieniło
 
+## 0.5.0
+- **Sceny z SUPLA** w nowej zakładce: uruchamianie i przerywanie, z czasem do końca.
+- **Grupy z SUPLA** w nowej zakładce: światła, włączniki, rolety, termostaty, zawory i bramy. Grupa bram, drzwi i zaworów zawsze pyta przed otwarciem.
+- **Wygaszacz:** wyłączony, zegar, zegar z pogodą albo zegar z prognozą na 5 dni (Panel → Ekran i dźwięk → Przygaszanie).
+- **Temperaturę na górze ekranu** wybierasz z listy, na której widać obecne odczyty termometrów.
+
 ## 0.4.0
 - **Miasto i pogoda na górze ekranu:** nazwa miasta, opis, ikona i temperatura. Miasto wybierasz w Panel → Ekran i dźwięk. Bez miasta panel nic nie pobiera.
   Temperaturę możesz zastąpić własnym termometrem z SUPLA, a opis i ikona zostają z pogody. Dane: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).

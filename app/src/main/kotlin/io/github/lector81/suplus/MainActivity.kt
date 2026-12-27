@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
             val update by panel.updater.flow.collectAsState()
             val connecting by panel.connecting.collectAsState()
             val setupError by panel.setupError.collectAsState()
+            val scenes by panel.scenes.collectAsState()
+            val groups by panel.groups.collectAsState()
             val weather by panel.weather.flow.collectAsState()
             val cities by panel.weather.cities.collectAsState()
             val wake by panel.wake.collectAsState()
@@ -82,7 +84,7 @@ class MainActivity : ComponentActivity() {
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
-                    voice = voice, weather = weather, cities = cities,
+                    voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, asleep = dimmed,
                     canAutostart = SystemSettings.canDrawOverlays(this),
                 ),
                 actions,
@@ -115,6 +117,8 @@ class MainActivity : ComponentActivity() {
         override fun muteWarning() = panel.mute()
         override fun testSound() = panel.testSound()
         override fun checkUpdate() = panel.updater.check()
+        override fun group(op: io.github.lector81.suplus.core.Op, id: Int, param: Int) = panel.group(op, id, param)
+        override fun scene(id: Int, run: Boolean) = panel.scene(id, run)
         override fun findCity(name: String) = panel.weather.find(name)
         override fun installUpdate() = panel.updater.install()
         override fun allowAutostart() {

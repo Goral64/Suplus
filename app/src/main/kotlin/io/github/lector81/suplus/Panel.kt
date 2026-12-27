@@ -14,7 +14,9 @@ import io.github.lector81.suplus.core.Event
 import io.github.lector81.suplus.core.Identity
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
+import io.github.lector81.suplus.core.Group
 import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.Scene
 import io.github.lector81.suplus.core.OpenWarn
 import io.github.lector81.suplus.core.SuplaChannel
 import io.github.lector81.suplus.core.Readings
@@ -80,6 +82,10 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     /** Komunikat na dole ekranu; numer odroznia dwa takie same komunikaty. */
     private val messageState = MutableStateFlow(0 to "")
+    private val sceneState = MutableStateFlow<List<Scene>>(emptyList())
+    val scenes: StateFlow<List<Scene>> get() = sceneState
+    private val groupState = MutableStateFlow<List<Group>>(emptyList())
+    val groups: StateFlow<List<Group>> get() = groupState
     val message: StateFlow<Pair<Int, String>> get() = messageState
     private val warningState = MutableStateFlow<List<Warning>>(emptyList())
     val warnings: StateFlow<List<Warning>> get() = warningState
@@ -213,6 +219,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     // ---- polecenia ----
     fun send(op: Op, id: Int, param: Int = 0) = client.send(op, id, param)
+    fun group(op: Op, id: Int, param: Int = 0) = client.sendGroup(op, id, param)
+    fun scene(id: Int, run: Boolean) = client.sendScene(id, run)
     fun say(text: String) { messageState.value = messageState.value.first + 1 to text }
     fun testSound() = sound.play(settings.value.warnSound, settings.value.volume)
 
@@ -319,11 +327,18 @@ class Panel(private val app: Application) : SuplaClient.Listener {
 
     private fun forgetChannels() {
         raw.value = emptyList()
+        sceneState.value = emptyList()
+        groupState.value = emptyList()
         synchronized(readings) {
             readings.clear()
             known.value = emptyMap()
             store.readings = ""
         }
+    }
+
+    override fun onLists(scenes: List<Scene>, groups: List<Group>) {
+        sceneState.value = scenes
+        groupState.value = groups
     }
 
     override fun onMessage(text: String) { scope.launch { say(text) } }

@@ -19,7 +19,7 @@ class Identity(
  * Sesja protokolu SUPLA (odpowiednik supla_proto.cpp z SupLans): rejestracja jako aplikacja kliencka, lista kanalow i ich stan,
  * wysylanie akcji. Nie dotyka sieci: dane przychodza przez [receive], a wychodza przez [send].
  */
-class SuplaSession(private val version: Int, private val send: (ByteArray) -> Unit) {
+class SuplaSession(private val version: Int, private val clock: () -> Long = System::currentTimeMillis, private val send: (ByteArray) -> Unit) {
     enum class State { REGISTERING, REGISTERED, REJECTED, VERSION_ERROR }
 
     var state = State.REGISTERING
@@ -41,7 +41,13 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         c.copy(battery = batteries[c.id], units = units[c.id], meter = meters[c.id], location = locations[c.locationId] ?: "")
     }
 
+    val scenes: List<Scene> get() = sceneMap.values.toList()
+    val groups: List<Group> get() = groupMap.values.map { it.copy(members = groupMembers[it.id]?.toSet() ?: emptySet()) }
+
     private val map = LinkedHashMap<Int, SuplaChannel>()
+    private val sceneMap = LinkedHashMap<Int, Scene>()
+    private val groupMap = LinkedHashMap<Int, Group>()
+    private val groupMembers = HashMap<Int, LinkedHashSet<Int>>()
     private val batteries = HashMap<Int, Battery>()
     private val units = HashMap<Int, Units>()
     private val meters = HashMap<Int, Meter>()
@@ -80,12 +86,12 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         putLong(nowMs % 1000 * 1000)
     })
 
-    fun action(channelId: Int, actionId: Int, param: ByteArray = ByteArray(0)) {
+    fun action(channelId: Int, actionId: Int, param: ByteArray = ByteArray(0), subject: Int = P.SUBJECT_CHANNEL) {
         // serwer oczekuje calej struktury TCS_Action albo skroconej do uzytych parametrow - tak jak w srpc.c
         call(P.EXECUTE_ACTION, body(11 + param.size) {
             putInt(actionId)
             putInt(channelId)
-            put(P.SUBJECT_CHANNEL.toByte())
+            put(subject.toByte())
             putShort(param.size.toShort())
             put(param)
         })
@@ -208,13 +214,52 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
             P.LOCATION_UPDATE -> takeLocation(d)
             P.LOCATION_PACK -> repeat(count(d, P.PACK_MAX)) { takeLocation(d) }
 
-            // te paczki nie sa potrzebne, ale serwer czeka na potwierdzenie
-            P.GROUP_PACK, P.GROUP_PACK_B, P.GROUP_RELATION_PACK,
-            P.SCENE_PACK, P.SCENE_STATE_PACK -> Unit
+            P.GROUP_PACK, P.GROUP_PACK_B -> repeat(count(d, P.PACK_MAX)) {
+                d.get()                                      // EOL
+                val id = d.int
+                d.int                                        // lokalizacja
+                val func = d.int
+                d.int                                        // ikona
+                if (p.callId == P.GROUP_PACK_B) d.int        // ikona uzytkownika
+                d.int                                        // flagi
+                groupMap[id] = Group(id, func, caption(d, d.int))
+                changes++
+            }
+
+            P.GROUP_RELATION_PACK -> repeat(count(d, P.RELATION_PACK_MAX)) {
+                d.get()
+                val group = d.int
+                if (groupMembers.getOrPut(group) { LinkedHashSet() }.add(d.int)) changes++
+            }
+
+            P.SCENE_PACK -> repeat(count(d, P.PACK_MAX)) {
+                d.get()
+                val id = d.int
+                repeat(3) { d.int }                          // lokalizacja, ikony
+                val name = caption(d, d.short.toInt() and 0xFFFF)
+                sceneMap[id] = Scene(id, name, sceneMap[id]?.until ?: 0)
+                changes++
+            }
+
+            P.SCENE_STATE_PACK -> repeat(count(d, P.PACK_MAX)) {
+                d.get()
+                val id = d.int
+                d.int                                        // ile juz trwa
+                val left = d.int.toLong() and 0xFFFFFFFFL
+                d.int                                        // kto uruchomil
+                caption(d, d.short.toInt() and 0xFFFF)
+                sceneMap[id] = (sceneMap[id] ?: Scene(id, "")).copy(until = if (left == 0L) 0 else clock() + left)
+                changes++
+            }
 
             else -> next = false
         }
         if (next) call(P.GET_NEXT)
+    }
+
+    private fun caption(d: ByteBuffer, n: Int): String {
+        if (n < 0 || n > P.CAPTION || n > d.remaining()) throw ProtocolException("nieprawidłowa nazwa sceny lub grupy")
+        return text(d, n)
     }
 
     private fun count(d: ByteBuffer, max: Int): Int {

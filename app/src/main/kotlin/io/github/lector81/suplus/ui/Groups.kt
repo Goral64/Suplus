@@ -1,0 +1,131 @@
+package io.github.lector81.suplus.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.lector81.suplus.core.GroupView
+import io.github.lector81.suplus.core.Kind
+import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.Scene
+import io.github.lector81.suplus.core.groupView
+import io.github.lector81.suplus.core.valveWarning
+import java.time.ZoneId
+
+/** Kafelki w trzech kolumnach na wspolnej karcie. */
+@Composable
+private fun <I> Tiles(title: String, list: List<I>, id: (I) -> Int, tile: @Composable (I) -> Unit) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Txt(title, T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, lines = 1)
+            for (chunk in list.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (x in chunk) key(id(x)) { Box(Modifier.weight(1f)) { tile(x) } }
+                repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
+@Composable
+private fun Head(icon: @Composable () -> Unit, name: String, state: String, on: Boolean) = Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    icon()
+    Column(Modifier.weight(1f)) {
+        Txt(name, T.s20, lines = 2)
+        if (state.isNotEmpty()) Txt(state, T.s16, if (on) C.Yellow else C.Mut, lines = 1)
+    }
+}
+
+// ---------------- Sceny ----------------
+@Composable
+internal fun ScenesPage(ui: UiState, actions: Actions) {
+    val now = ui.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    Tiles("SCENY", ui.scenes, Scene::id) { s -> SceneTile(s, ((s.until - now + 999) / 1000).coerceAtLeast(0), actions) }
+}
+
+@Composable
+private fun SceneTile(s: Scene, left: Long, actions: Actions) {
+    val runs = left > 0
+    TileBox(if (runs) C.Green else null) {
+        Head({ Icon(Icons.Play, null, Modifier.size(26.dp), tint = if (runs) C.Green else C.Mut) }, s.name.ifBlank { "Scena ${s.id}" },
+            if (!runs) "" else if (left < 60) "Trwa, jeszcze $left s" else "Trwa, jeszcze ${(left + 59) / 60} min", false)
+        Btn({ actions.scene(s.id, !runs) }, Modifier.fillMaxWidth().height(52.dp), if (runs) "Przerwij" else "Uruchom", style = T.s20, fg = if (runs) C.Red else C.Fg)
+    }
+}
+
+// ---------------- Grupy ----------------
+@Composable
+internal fun GroupsPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
+    val list = remember(ui.groups, ui.channels) {
+        val byId = ui.channels.associateBy { it.id }
+        ui.groups.map { groupView(it, byId) }
+    }
+    Tiles("GRUPY", list, GroupView::id) { g -> GroupTile(g, actions, ask) }
+}
+
+@Composable
+private fun GroupTile(g: GroupView, actions: Actions, ask: (Question) -> Unit) = TileBox(if (g.active) (if (g.kind == Kind.SWITCH) C.Yellow else if (g.kind == Kind.HVAC) C.Heat else C.Orange) else null) {
+    Head({ Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { Icon(Icons.of(g.func), null, Modifier.height(24.dp).widthIn(max = 30.dp), tint = if (g.active) C.Yellow else C.Mut) } }, g.name, g.state, g.active)
+    val many = g.members.size.let { if (it == 0) "" else "\nW grupie: " + g.members.take(6).joinToString(", ") { v -> v.name } + if (it > 6) " i ${it - 6} kolejnych." else "." }
+    fun send(op: Op, sure: Int = 0) = actions.group(op, g.id, sure)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        @Composable
+        fun B(text: String, click: () -> Unit) = Btn(click, Modifier.weight(1f).height(52.dp), text, style = T.s16, enabled = g.online, pad = PaddingValues(horizontal = 4.dp))
+        when (g.kind) {
+            // cala grupa bram naraz: zawsze z pytaniem, niezaleznie od ustawienia dla pojedynczej bramy
+            Kind.GATE -> B("Impuls") { ask(Question("Impuls: ${g.name}", "Wysłać impuls do wszystkich bram w tej grupie?$many", "Wyślij") { send(Op.HOLD) }) }
+            Kind.LOCK -> B("Otwórz") { ask(Question("Otworzyć: ${g.name}?", "Otworzą się wszystkie drzwi i furtki w tej grupie.$many", "Otwórz") { send(Op.A) }) }
+            Kind.SWITCH -> { B("Włącz") { send(Op.A) }; B("Wyłącz") { send(Op.B) } }
+            Kind.SHUTTER -> {
+                Btn({ send(Op.A) }, Modifier.weight(1f).height(52.dp), icon = Icons.Up, label = "otwórz: ${g.name}", enabled = g.online)
+                Btn({ send(Op.STOP) }, Modifier.weight(1f).height(52.dp), icon = Icons.Stop, label = "stop: ${g.name}", enabled = g.online)
+                Btn({ send(Op.B) }, Modifier.weight(1f).height(52.dp), icon = Icons.Down, label = "zamknij: ${g.name}", enabled = g.online)
+            }
+            Kind.VALVE -> {
+                B("Otwórz") { ask(Question("Otworzyć: ${g.name}?", "${valveWarning(g.valve)} Otworzą się wszystkie zawory w tej grupie.".trim() + many, "Otwórz") { send(Op.A, 1) }) }
+                B("Zamknij") { send(Op.B) }
+            }
+            Kind.HVAC -> { B("Program") { send(Op.PROGRAM) }; B("Ręcznie") { send(Op.MANUAL) }; B("Wyłącz") { send(Op.B) } }
+            Kind.READONLY -> Txt("Tej grupy nie można sterować z panelu.", T.s16, C.Mut)
+        }
+    }
+}
+
+// ---------------- Wybor termometru ----------------
+/** Lista: temperatura z pogody albo z wlasnego termometru, z biezacym odczytem. */
+@Composable
+internal fun TempBox(ui: UiState, actions: Actions, close: () -> Unit) = Shade(close) {
+    val own = ui.channels.filter { (it.func == 40 || it.func == 45) && (!it.child || it.id == ui.settings.outdoor) }
+    Column(Modifier.width(620.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Txt("Temperatura na górze ekranu", T.s24)
+        Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            @Composable
+            fun Pick(name: String, value: String, on: Boolean, id: Int) = Btn(
+                { actions.change { it.copy(outdoor = id) }; close() }, Modifier.fillMaxWidth().height(56.dp), if (value.isEmpty()) name else "$name · $value", style = T.s20,
+                bg = if (on) C.Acc else C.Btn, fg = if (on) C.OnAcc else C.Fg,
+            )
+            Pick("Z pogody", ui.weather?.let { degrees(it.temp) } ?: "", own.none { it.id == ui.settings.outdoor }, 0)
+            for (v in own) key(v.id) { Pick(v.name, v.temp?.let { degrees(it) } ?: "offline", v.id == ui.settings.outdoor, v.id) }
+        }
+        Btn(close, Modifier.fillMaxWidth().height(48.dp), "Anuluj", style = T.s16, bg = C.Card, fg = C.Mut)
+    }
+}
