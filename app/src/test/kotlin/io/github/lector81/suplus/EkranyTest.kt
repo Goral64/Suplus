@@ -217,16 +217,16 @@ class EkranyTest {
     private fun remote(ui: UiState = state, tab: Tab = Tab.HOME) = rule.setContent { CompositionLocalProvider(LocalInputModeManager provides Keys) { PanelScreen(ui, actions, tab) } }
 
     @OptIn(ExperimentalTestApi::class)
-    private fun press(vararg keys: Key) { for (k in keys) rule.onAllNodes(isFocused()).onLast().performKeyInput { pressKey(k) }; rule.waitForIdle() }
+    private fun press(keys: List<Key>) { for (k in keys) rule.onAllNodes(isFocused()).onLast().performKeyInput { pressKey(k) }; rule.waitForIdle() }
 
     @Test
     fun pilotSwiatla() {
         remote(tab = Tab.LIGHTS)
         rule.onNodeWithText("Ogród").requestFocus()
         shot("pilot-swiatla")
-        press(Key.DirectionCenter)
+        press(listOf(Key.DirectionCenter))
         assertEquals(listOf("HOLD 15 0"), sent)
-        press(Key.DirectionLeft)
+        press(listOf(Key.DirectionLeft))
         rule.onNodeWithText("Salon").assertIsFocused()
     }
 
@@ -235,11 +235,11 @@ class EkranyTest {
         remote(set { copy(shutterWindow = true) }, Tab.SHUTTERS)
         val salon = rule.onNodeWithContentDescription("Kuchnia, zamknięte w 60%")
         salon.requestFocus()
-        press(Key.DirectionCenter, Key.DirectionUp, Key.DirectionUp, Key.DirectionUp)
+        press(listOf(Key.DirectionCenter, Key.DirectionUp, Key.DirectionUp, Key.DirectionUp))
         assertEquals(emptyList<String>(), sent)
         rule.onNodeWithText("45%").assertIsDisplayed()
         shot("pilot-roleta")
-        press(Key.DirectionCenter)
+        press(listOf(Key.DirectionCenter))
         assertEquals(listOf("SET 6 45"), sent)
     }
 
@@ -248,10 +248,10 @@ class EkranyTest {
         remote()
         rule.onAllNodesWithText("Otwórz").onFirst().performClick()
         rule.onNodeWithText("Anuluj").assertIsFocused()
-        press(Key.DirectionDown, Key.DirectionLeft, Key.DirectionUp)
+        press(listOf(Key.DirectionDown, Key.DirectionLeft, Key.DirectionUp))
         rule.onNodeWithText("Anuluj").assertIsFocused()
         shot("pilot-pytanie")
-        press(Key.DirectionRight, Key.DirectionCenter)
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
         assertEquals(listOf("A 1 0"), sent)
     }
 
