@@ -30,6 +30,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import io.github.lector81.suplus.core.Notice
 import io.github.lector81.suplus.core.Limit
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -117,6 +118,7 @@ class EkranyTest {
         SuplaChannel(22, 40, false, caption = "Piwnica", battery = Battery(8, false)),
         SuplaChannel(23, 520, true, value = 12.638.toRawBits(), caption = "Bateria skrzynki", units = Units("", " V", 2)),
         SuplaChannel(24, 330, true, value = 123_456, caption = "Woda"),
+        SuplaChannel(39, 320, true, value = 2_418_310, caption = "Gaz"), SuplaChannel(40, 340, false, caption = "Ciepło"),
         SuplaChannel(25, 420, true, value = hvac(2400, 9), caption = "Klimatyzacja"),
         SuplaChannel(26, 420, true, value = 1L shl 8, caption = "Łazienka"),
         SuplaChannel(27, 420, false, caption = "Garaż"),
@@ -126,7 +128,7 @@ class EkranyTest {
         SuplaChannel(34, 500, true, value = 1L or (1L shl 8), caption = "Zawór ogrodu"),
         SuplaChannel(35, 500, true, value = 0, caption = "Zawór gazu"),
         SuplaChannel(36, 310, true, value = 12_345L shl 8, caption = "Gniazdko pralki", meter = Meter(37.1, listOf(Phase(1, 243.1, 0.29, 37.1)))),
-        SuplaChannel(37, 310, true, value = 987_654L shl 8, caption = "Licznik główny", meter = Meter(1922.0, listOf(Phase(1, 231.0, 2.1, 480.0), Phase(2, 229.5, 6.2, 1420.0), Phase(3, 233.2, 0.11, 22.0)))),
+        SuplaChannel(37, 310, true, value = 987_654L shl 8, caption = "Licznik główny", meter = Meter(1922.0, listOf(Phase(1, 231.0, 2.1, 480.0), Phase(2, 229.5, 6.2, 1420.0), Phase(3, 233.2, 0.11, 22.0)), 9876.54, 1234.561)),
         SuplaChannel(38, 310, true, value = 4_200L shl 8, caption = "Stary licznik"),
         SuplaChannel(30, 40, true, value = 21.4.toRawBits(), parentId = 3),
         SuplaChannel(31, 40, true, value = 19.6.toRawBits(), parentId = 4, battery = Battery(64, false)),
@@ -658,6 +660,38 @@ class EkranyTest {
         rule.onNodeWithText("Nowe otwarcie.").assertIsDisplayed()
         rule.onNodeWithText("Cała historia i ustawienia").performClick()
         rule.onNodeWithText("HISTORIA · 7").assertExists()
+    }
+
+    // ---- 0.5.4 ----
+    @Test
+    fun licznikiWZakladceCzujniki() {
+        show(state.copy(channels = viewsOf(raw, emptySet(), mapOf(40 to Reading(14_820, at)))), Tab.SENSORS)
+        rule.onNodeWithText("WODA, GAZ I CIEPŁO").assertIsDisplayed()
+        rule.onNodeWithText("123,456 m³").assertIsDisplayed()
+        rule.onNodeWithText("Pobrana 9876,54 kWh").assertExists()
+        rule.onNodeWithText("Oddana 1234,56 kWh").assertExists()
+        rule.onAllNodesWithText("Oddana", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun oknoTylkoWZakladce() {
+        val ui = set { copy(shutterWindow = true, shutterHome = false) }
+        show(ui)
+        rule.onAllNodesWithText("100%").onFirst().assertIsDisplayed()
+        shot("ekran-glowny-pasek")
+    }
+
+    @Test
+    fun wyborRolet() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
+        rule.onNodeWithText("Okno tylko w zakładce Rolety").performScrollTo().performClick()
+        assertEquals(true to false, ui.settings.shutterWindow to ui.settings.shutterHome)
+        rule.onNodeWithText("Okno z roletą").performClick()
+        assertEquals(true to true, ui.settings.shutterWindow to ui.settings.shutterHome)
+        rule.onNodeWithText("Pasek").performClick()
+        assertEquals(false, ui.settings.shutterWindow)
     }
 
     @Test

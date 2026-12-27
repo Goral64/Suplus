@@ -43,8 +43,8 @@ data class Battery(val level: Int?, val low: Boolean)
 
 data class Units(val before: String, val after: String, val precision: Int?)
 
-/** Biezacy pomiar licznika energii. Fazy bez napiecia, pradu i mocy sa pomijane; null = licznik nie podaje tej wielkosci. */
-data class Meter(val power: Double?, val phases: List<Phase>)
+/** taken, given = energia pobrana i oddana w kWh. Biezacy pomiar licznika energii. Fazy bez napiecia, pradu i mocy sa pomijane; null = licznik nie podaje tej wielkosci. */
+data class Meter(val power: Double?, val phases: List<Phase>, val taken: Double? = null, val given: Double? = null)
 data class Phase(val number: Int, val volts: Double?, val amps: Double?, val watts: Double?)
 
 data class Room(val id: Int, val name: String)

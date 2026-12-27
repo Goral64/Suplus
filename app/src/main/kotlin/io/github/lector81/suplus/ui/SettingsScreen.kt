@@ -229,10 +229,17 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
     Card("ROLETY") {
-        Choice(
-            "Wygląd sterowania", if (s.shutterWindow) "Złap dolną krawędź rolety i przesuń. Polecenie idzie po puszczeniu palca." else "Przesuń palcem po pasku albo użyj przycisków.",
-            "Pasek", "Okno z roletą", s.shutterWindow,
-        ) { v -> actions.change { it.copy(shutterWindow = v) } }
+        Txt("Wygląd sterowania", T.s20)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Option("Pasek", !s.shutterWindow) { actions.change { it.copy(shutterWindow = false) } }
+            Option("Okno z roletą", s.shutterWindow && s.shutterHome) { actions.change { it.copy(shutterWindow = true, shutterHome = true) } }
+            Option(if (s.byLocation) "Okno tylko w zakładkach" else "Okno tylko w zakładce Rolety", s.shutterWindow && !s.shutterHome) { actions.change { it.copy(shutterWindow = true, shutterHome = false) } }
+        }
+        Txt(
+            if (!s.shutterWindow) "Przesuń palcem po pasku albo użyj przycisków."
+            else "Złap dolną krawędź rolety i przesuń. Polecenie idzie po puszczeniu palca." + if (s.shutterHome) "" else " Na ekranie głównym zostaje pasek.",
+            T.s16, C.Mut,
+        )
     }
     Card("DŹWIĘK") {
         Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }

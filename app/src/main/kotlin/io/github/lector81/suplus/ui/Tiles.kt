@@ -49,6 +49,7 @@ import io.github.lector81.suplus.core.Tone
 import io.github.lector81.suplus.core.ValveAlert
 import io.github.lector81.suplus.core.valveWarning
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.funcName
 import io.github.lector81.suplus.core.isPower
 import io.github.lector81.suplus.core.phaseText
 import io.github.lector81.suplus.core.powerText
@@ -61,7 +62,7 @@ private const val GAP = 16
 private val SMALL = setOf(Section.SENSOR, Section.SWITCH, Section.POWER, Section.VALVE)
 
 /** To, czego potrzebuja kafelki oprocz samego kanalu. */
-class TileEnv(val settings: Settings, val now: LocalDateTime, val actions: Actions, val ask: (Question) -> Unit, val lamp: (Int) -> Unit, val mode: (Int) -> Unit)
+class TileEnv(val settings: Settings, val now: LocalDateTime, val actions: Actions, val ask: (Question) -> Unit, val lamp: (Int) -> Unit, val mode: (Int) -> Unit, val main: Boolean = false)
 
 /** Sekcje z kafelkami. Uklad jak w SupLans: bramy i termostaty po pol szerokosci, rolety pol, czujniki i swiatla po cwierc. */
 @Composable
@@ -115,7 +116,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
                 env.ask(Question("Rolety", "Zamknąć wszystkie rolety w tej sekcji (${list.size})?", "Zamknij") { list.forEach { actions.send(Op.B, it.id) } })
             }, Modifier.size(190.dp, 36.dp), "Zamknij wszystkie", style = T.s16)
         }
-        val window = s == Section.SHUTTER && settings.shutterWindow
+        val window = s == Section.SHUTTER && settings.shutterWindow && (settings.shutterHome || !env.main)
         val big = settings.bigTiles && (s == Section.SWITCH || s == Section.POWER || s == Section.VALVE)
         val columns = if (big) (inner / 200).coerceIn(1, 6) else if (window) (inner / 230).coerceIn(1, 5) else if (s == Section.SHUTTER) (if (inner >= 1000) 2 else 1) else if (inner >= 1000) 3 else if (inner >= 480) 2 else 1
         val cell = (inner - (columns - 1) * 12) / columns
@@ -130,6 +131,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
                             Section.SHUTTER -> if (window) ShutterTile(v, actions) else ShutterRow(v, actions)
                             Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, cell < 260, env)
                             Section.METER -> MeterTile(v)
+                            Section.MEDIA -> MediaTile(v, env.now)
                             Section.TEMP -> TempTile(v, env.now)
                             Section.SENSOR -> SensorRow(v, cell >= 300, env.now)
                         }
@@ -359,7 +361,30 @@ private fun MeterTile(v: ChannelView) = TileBox {
         Txt("L${p.number}", T.s16, C.Blue, lines = 1)
         Txt(phaseText(p, true), T.s16, C.Mut, lines = 1)
     }
-    if (m?.power != null) Txt(v.state, T.s16, C.Mut, lines = 1)
+    val given = m?.given
+    if (m?.taken != null && given != null && given > 0) {                    // licznik dwukierunkowy, np. przy fotowoltaice
+        Txt("Pobrana ${fmt("%.2f kWh", m.taken!!)}", T.s16, C.Mut, lines = 1)
+        Txt("Oddana ${fmt("%.2f kWh", given)}", T.s16, C.Green, lines = 1)
+    } else if (m?.power != null) Txt(v.state, T.s16, C.Mut, lines = 1)
+}
+
+/** Licznik wody, gazu albo ciepla; gdy milczy, ostatni odczyt z godzina. */
+@Composable
+private fun MediaTile(v: ChannelView, now: LocalDateTime) = TileBox {
+    val color = when (v.func) {
+        330 -> C.Blue
+        320 -> C.Orange
+        else -> C.Heat
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        KindIcon(v, if (v.online) color else C.Mut, 22)
+        Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+        BatteryIcon(v.battery, percent = true)
+        if (!v.online) Chip("offline", C.Mut)
+    }
+    val old = v.old
+    Txt(if (v.online) v.state else old?.state ?: "--", T.s36, if (v.online) C.Fg else C.Mut, lines = 1)
+    Txt(if (!v.online && old != null) "odczyt ${seenText(old, now)}" else funcName(v.func), T.s16, C.Mut, lines = 1)
 }
 
 @Composable

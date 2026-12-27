@@ -10,11 +10,14 @@ enum class Tab(val title: String) {
 }
 
 enum class Section(val title: String) {
-    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), POWER("WŁĄCZNIKI"), VALVE("ZAWORY"), TEMP("TEMPERATURA"), METER("LICZNIKI ENERGII")
+    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), POWER("WŁĄCZNIKI"), VALVE("ZAWORY"), TEMP("TEMPERATURA"), MEDIA("WODA, GAZ I CIEPŁO"), METER("LICZNIKI ENERGII")
 }
 
 /** Gniazdka i inne wlaczniki zasilania, pompy, zrodla ciepla. O podziale decyduje funkcja kanalu z SUPLA Cloud, a nie jego ikona. */
 fun isPower(func: Int): Boolean = func == 130 || func == 960 || func == 970
+
+/** Liczniki gazu, wody i ciepla. */
+fun isMedia(func: Int): Boolean = func == 320 || func == 330 || func == 340
 
 fun tabOf(v: ChannelView): Tab = when (v.kind) {
     Kind.GATE, Kind.LOCK -> Tab.GATES
@@ -31,7 +34,7 @@ fun sectionOf(v: ChannelView, home: Boolean): Section = when (v.kind) {
     Kind.SHUTTER -> Section.SHUTTER
     Kind.SWITCH -> if (isPower(v.func)) Section.POWER else Section.SWITCH
     Kind.VALVE -> Section.VALVE
-    Kind.READONLY -> if (home) Section.SENSOR else if (isMeasure(v.func)) Section.TEMP else if (v.meter != null) Section.METER else Section.SENSOR
+    Kind.READONLY -> if (home) Section.SENSOR else if (isMeasure(v.func)) Section.TEMP else if (isMedia(v.func)) Section.MEDIA else if (v.meter != null) Section.METER else Section.SENSOR
 }
 
 /** Kanaly zakladki. Dom pokazuje ulubione, a bez wyboru wszystko do sterowania i kilka czujnikow. */
