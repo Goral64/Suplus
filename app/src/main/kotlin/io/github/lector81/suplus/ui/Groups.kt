@@ -35,16 +35,44 @@ import java.time.ZoneId
 
 /** Kafelki w trzech kolumnach na wspolnej karcie. */
 @Composable
-private fun <I> Tiles(title: String, list: List<I>, id: (I) -> Int, tile: @Composable (I) -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Txt(title, T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, lines = 1)
-            for (chunk in list.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (x in chunk) key(id(x)) { Box(Modifier.weight(1f)) { tile(x) } }
-                repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
-            }
+private fun <I> Tiles(title: String, list: List<I>, id: (I) -> Int, columns: Int = 3, tile: @Composable (I) -> Unit) =
+    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Txt(title, T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, lines = 1)
+        for (chunk in list.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (x in chunk) key(id(x)) { Box(Modifier.weight(1f)) { tile(x) } }
+            repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+
+@Composable
+private fun Scroll(content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { content() }
+
+/** Wybrane sceny i grupy na gorze ekranu glownego. Zwraca false, gdy nic nie wybrano. */
+@Composable
+internal fun HomeExtras(ui: UiState, actions: Actions, ask: (Question) -> Unit): Boolean {
+    val scenes = ui.settings.homeScenes.mapNotNull { id -> ui.scenes.firstOrNull { it.id == id } }
+    val groups = groupsOf(ui).let { all -> ui.settings.homeGroups.mapNotNull { id -> all.firstOrNull { it.id == id } } }
+    if (scenes.isNotEmpty()) {
+        Tiles("SCENY", scenes, Scene::id, 4) { SceneRow(it, secondsLeft(it, ui), actions) }
+        Spacer(Modifier.height(16.dp))
+    }
+    if (groups.isNotEmpty()) {
+        Tiles("GRUPY", groups, GroupView::id) { GroupTile(it, actions, ask) }
+        Spacer(Modifier.height(16.dp))
+    }
+    return scenes.isNotEmpty() || groups.isNotEmpty()
+}
+
+@Composable
+private fun groupsOf(ui: UiState): List<GroupView> = remember(ui.groups, ui.channels) {
+    val byId = ui.channels.associateBy { it.id }
+    ui.groups.map { groupView(it, byId) }
+}
+
+private fun secondsLeft(s: Scene, ui: UiState): Long =
+    ((s.until - ui.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 999) / 1000).coerceAtLeast(0)
+
+private fun leftText(left: Long) = if (left < 60) "$left s" else "${(left + 59) / 60} min"
 
 @Composable
 private fun Head(icon: @Composable () -> Unit, name: String, state: String, on: Boolean) = Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -58,8 +86,24 @@ private fun Head(icon: @Composable () -> Unit, name: String, state: String, on: 
 // ---------------- Sceny ----------------
 @Composable
 internal fun ScenesPage(ui: UiState, actions: Actions) {
-    val now = ui.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    Tiles("SCENY", ui.scenes, Scene::id) { s -> SceneTile(s, ((s.until - now + 999) / 1000).coerceAtLeast(0), actions) }
+    Scroll { Tiles("SCENY", ui.scenes, Scene::id) { s -> SceneTile(s, secondsLeft(s, ui), actions) } }
+}
+
+/** Mala scena na ekran glowny. */
+@Composable
+private fun SceneRow(s: Scene, left: Long, actions: Actions) {
+    val runs = left > 0
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).background(C.Tile, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Txt(s.name.ifBlank { "Scena ${s.id}" }, T.s16, lines = if (runs) 1 else 2)
+            if (runs) Txt("jeszcze ${leftText(left)}", T.s16, C.Green, lines = 1)
+        }
+        Btn({ actions.scene(s.id, !runs) }, Modifier.size(48.dp), icon = if (runs) Icons.Stop else Icons.Play, iconSize = 24,
+            label = (if (runs) "przerwij: " else "uruchom: ") + s.name, fg = if (runs) C.Red else C.Green)
+    }
 }
 
 @Composable
@@ -67,7 +111,7 @@ private fun SceneTile(s: Scene, left: Long, actions: Actions) {
     val runs = left > 0
     TileBox(if (runs) C.Green else null) {
         Head({ Icon(Icons.Play, null, Modifier.size(26.dp), tint = if (runs) C.Green else C.Mut) }, s.name.ifBlank { "Scena ${s.id}" },
-            if (!runs) "" else if (left < 60) "Trwa, jeszcze $left s" else "Trwa, jeszcze ${(left + 59) / 60} min", false)
+            if (!runs) "" else "Trwa, jeszcze ${leftText(left)}", false)
         Btn({ actions.scene(s.id, !runs) }, Modifier.fillMaxWidth().height(52.dp), if (runs) "Przerwij" else "Uruchom", style = T.s20, fg = if (runs) C.Red else C.Fg)
     }
 }
@@ -75,11 +119,8 @@ private fun SceneTile(s: Scene, left: Long, actions: Actions) {
 // ---------------- Grupy ----------------
 @Composable
 internal fun GroupsPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
-    val list = remember(ui.groups, ui.channels) {
-        val byId = ui.channels.associateBy { it.id }
-        ui.groups.map { groupView(it, byId) }
-    }
-    Tiles("GRUPY", list, GroupView::id) { g -> GroupTile(g, actions, ask) }
+    val list = groupsOf(ui)
+    Scroll { Tiles("GRUPY", list, GroupView::id) { g -> GroupTile(g, actions, ask) } }
 }
 
 @Composable

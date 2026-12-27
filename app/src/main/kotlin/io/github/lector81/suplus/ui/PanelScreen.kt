@@ -162,10 +162,10 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 val rooms = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) roomsOf(ui.channels, ui.settings.hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
-                // po minucie bez dotyku wracamy na ekran glowny
-                LaunchedEffect(ui.lastTouch, tab, room) {
-                    if (tab != Tab.HOME && tab != Tab.PANEL) {
-                        delay(60_000)
+                // po ustawionym czasie bez dotyku wracamy na ekran glowny
+                LaunchedEffect(ui.lastTouch, tab, room, ui.settings.homeAfter) {
+                    if (tab != Tab.HOME && tab != Tab.PANEL && ui.settings.homeAfter > 0) {
+                        delay(ui.settings.homeAfter * 60_000L)
                         tab = Tab.HOME
                     }
                 }
@@ -196,7 +196,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                                     if (tab == Tab.ROOM) channelsIn(room, all, ui.settings.hidden) else channelsFor(tab, all, ui.settings.favourites, ui.settings.hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                                    if (list.isEmpty()) Txt(
+                                    val extra = tab == Tab.HOME && HomeExtras(ui, actions) { question = it }
+                                    if (list.isEmpty() && extra) Unit
+                                    else if (list.isEmpty()) Txt(
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )

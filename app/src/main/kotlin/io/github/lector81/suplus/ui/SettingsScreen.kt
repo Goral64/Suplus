@@ -19,6 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import io.github.lector81.suplus.core.matches
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -200,6 +206,11 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         if (!s.systemBrightness) Percent("Jasność", s.brightness, min = 5) { v -> actions.change { it.copy(brightness = v) } }
     }
     Card("PANEL ŚCIENNY") {
+        Txt("Wracaj na ekran główny", T.s20)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((m, n) in listOf(1 to "po 1 min", 5 to "po 5 min", 15 to "po 15 min", 0 to "nigdy")) Option(n, s.homeAfter == m) { actions.change { it.copy(homeAfter = m) } }
+        }
+        Txt("Czas bez dotykania, z każdej zakładki oprócz Panel.", T.s16, C.Mut)
         Switch("Pełny ekran", s.fullscreen, "Ukrywa paski Androida. Wysuniesz je, przeciągając od krawędzi.") { v -> actions.change { it.copy(fullscreen = v) } }
         Switch("Uruchamiaj po włączeniu tabletu", s.autostart, if (s.autostart && !ui.canAutostart) "Android wymaga jeszcze zgody na wyświetlanie nad innymi aplikacjami." else "") { v ->
             actions.change { it.copy(autostart = v) }
@@ -359,14 +370,18 @@ fun AccountForm(ui: UiState, actions: Actions) {
 }
 
 @Composable
+private fun fieldColors(back: Color = Color.Transparent) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = C.Fg, unfocusedTextColor = C.Fg, cursorColor = C.Acc, focusedBorderColor = C.Acc, unfocusedBorderColor = C.Btn,
+    focusedContainerColor = back, unfocusedContainerColor = back,
+)
+
+@Composable
 private fun Field(label: String, value: String, type: KeyboardType, done: (() -> Unit)? = null, change: (String) -> Unit) = OutlinedTextField(
     value, change, Modifier.fillMaxWidth(), textStyle = T.s20, singleLine = true, label = { Txt(label, T.s16, C.Mut) },
     visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type, imeAction = if (done != null) ImeAction.Go else ImeAction.Next),
     keyboardActions = KeyboardActions(onGo = { done?.invoke() }),
-    colors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = C.Fg, unfocusedTextColor = C.Fg, cursorColor = C.Acc, focusedBorderColor = C.Acc, unfocusedBorderColor = C.Btn,
-    ),
+    colors = fieldColors(),
 )
 
 // ---------------- Kanaly ----------------
@@ -380,8 +395,20 @@ private fun ChannelsPage(ui: UiState, actions: Actions) {
         ordered(ui.channels, s.order).filter { it.func != 0 && !it.child }.groupBy { groupOf(it, s.byLocation) }
             .toList().sortedWith(compareBy({ rooms.indexOf(it.first.first) }, { it.first.second }))
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
+    var query by rememberSaveable { mutableStateOf("") }
+    val searching = query.isNotBlank()
+    fun <K> only(l: List<K>, texts: (K) -> Array<String>) = if (searching) l.filter { matches(query, *texts(it)) } else l
+    val scenes = only(ui.scenes) { arrayOf(it.name, "scena sceny") }
+    val sets = only(ui.groups) { arrayOf(it.name, "grupa grupy") }
+    val shown = groups.map { (g, l) -> g to only(l) { arrayOf(it.name, funcName(it.func), g.second.title, it.room?.name ?: "") } }.filter { it.second.isNotEmpty() }
+    val total = ui.scenes.size + ui.groups.size + groups.sumOf { it.second.size }
+    val hits = scenes.size + sets.size + shown.sumOf { it.second.size }
+    val scroll = rememberLazyListState()
+    LaunchedEffect(query) { scroll.scrollToItem(0) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    SearchField(query, if (searching) "$hits z $total" else "") { query = it }
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), scroll, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (!searching) item {
             Card("EKRAN GŁÓWNY") {
                 if (s.favourites.isEmpty()) Txt("Panel sam wybiera kanały. Aby ustawić własną kolejność, zaznacz niżej „Ekran główny” przy wybranych kanałach.", T.s16, C.Mut)
                 for ((i, id) in s.favourites.withIndex()) Line(byId[id]?.name ?: "Kanał $id (niewidoczny)") {
@@ -394,22 +421,52 @@ private fun ChannelsPage(ui: UiState, actions: Actions) {
                 }
             }
         }
-        if (groups.isNotEmpty()) item {
+        if (!searching && groups.isNotEmpty()) item {
             Card("KOLEJNOŚĆ W ZAKŁADKACH") {
                 Txt("Strzałki przy kanałach niżej ustawiają ich kolejność w zakładkach.", T.s16, C.Mut)
                 if (s.order.isNotEmpty()) Btn({ actions.change { it.copy(order = emptyList()) } }, Modifier.height(48.dp), "Przywróć kolejność z SUPLA", style = T.s16)
             }
         }
-        for ((group, list) in groups) {
+        for ((title, list) in listOf("SCENY" to scenes.map { it.id to it.name.ifBlank { "Scena ${it.id}" } }, "GRUPY" to sets.map { it.id to it.name.ifBlank { "Grupa ${it.id}" } })) if (list.isNotEmpty()) {
+            val scene = title == "SCENY"
+            item(key = title) { Txt(title, T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1) }
+            items(list, key = { "$title${it.first}" }) { (id, name) ->
+                val on = id in (if (scene) s.homeScenes else s.homeGroups)
+                fun flip(l: List<Int>) = if (id in l) l - id else l + id
+                Row(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(16.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Txt(name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+                    Option("Ekran główny", on) { actions.change { if (scene) it.copy(homeScenes = flip(it.homeScenes)) else it.copy(homeGroups = flip(it.homeGroups)) } }
+                }
+            }
+        }
+        for ((group, list) in shown) {
             item(key = "$group") {
                 val room = list[0].room?.name?.takeIf { s.byLocation }
                 Txt(if (room != null) "${room.uppercase()} · ${group.second.title}" else group.second.title, T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1)
             }
-            itemsIndexed(list, key = { _, v -> v.id }) { i, v -> ChannelOptions(v, ui, actions, i > 0, i < list.size - 1) }
+            itemsIndexed(list, key = { _, v -> v.id }) { i, v -> ChannelOptions(v, ui, actions, !searching && i > 0, !searching && i < list.size - 1) }
         }
+        if (searching && hits == 0) item { Txt("Nic nie pasuje do „${query.trim()}”.", T.s20, C.Mut, Modifier.padding(20.dp)) }
         if (groups.isEmpty()) item { Txt("Kanały pojawią się po połączeniu z SUPLA.", T.s20, C.Mut, Modifier.padding(20.dp)) }
     }
+    }
 }
+
+/** Lupka: lista zaweza sie w trakcie pisania. */
+@Composable
+private fun SearchField(query: String, count: String, change: (String) -> Unit) = OutlinedTextField(
+    query, change, Modifier.fillMaxWidth(), textStyle = T.s20, singleLine = true,
+    placeholder = { Txt("Szukaj kanału, sceny lub grupy", T.s20, C.Mut, lines = 1) },
+    leadingIcon = { Icon(Icons.Search, null, Modifier.size(22.dp), tint = if (query.isEmpty()) C.Mut else C.Fg) },
+    trailingIcon = if (query.isEmpty()) null else ({
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(count, T.s16, C.Mut, lines = 1)
+            Btn({ change("") }, Modifier.padding(horizontal = 6.dp).size(44.dp), icon = Icons.Close, label = "wyczyść", bg = C.Card)
+        }
+    }),
+    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+    shape = RoundedCornerShape(14.dp), colors = fieldColors(C.Card),
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

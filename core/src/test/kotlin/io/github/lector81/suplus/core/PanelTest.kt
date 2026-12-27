@@ -69,6 +69,13 @@ class PanelTest {
     }
 
     @Test
+    fun szukanie() {
+        assertTrue(matches("swiatlo", "Światło w holu") && matches("ŁAZIENKA", "łazienka") && matches("", "x") && matches("  sal  rol ", "Salon", "Roleta"))
+        assertTrue(!matches("salon", "Sypialnia") && !matches("salon brama", "Salon", "Roleta"))
+        assertEquals("zazolc gesla jazn", plain("Zażółć gęślą jaźń"))
+    }
+
+    @Test
     fun gniazdkaOsobnoOdSwiatel() {
         val tabs = mapOf(130 to Tab.POWER, 960 to Tab.POWER, 970 to Tab.POWER, 140 to Tab.LIGHTS, 300 to Tab.LIGHTS, 180 to Tab.LIGHTS, 200 to Tab.LIGHTS, 500 to Tab.OTHER)
         for ((func, tab) in tabs) assertEquals(tab, tabOf(ch(1, func)), "funkcja $func")
