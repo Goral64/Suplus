@@ -166,6 +166,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
     var room by rememberSaveable { mutableStateOf(startRoom) }
     var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
     var thermostat by remember { mutableStateOf<Int?>(null) }   // wybor trybu: ID termostatu
+    var details by remember { mutableStateOf<Int?>(null) }  // okno z przypisanymi kanalami: ID glownego
     var page by rememberSaveable { mutableStateOf(startPage) }   // strona, na ktorej otworzy sie Panel
     var bell by remember { mutableStateOf<Long?>(null) }      // otwarta lista powiadomien: do kiedy byly przeczytane
     val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
@@ -228,7 +229,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )
-                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME))
+                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME) { details = it })
                                 }
                             }
                         }
@@ -242,6 +243,10 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 thermostat?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
                     if (v != null && v.online) ModeBox(v, actions) { thermostat = null } else thermostat = null
+                }
+                details?.let { id ->
+                    val v = ui.channels.firstOrNull { it.id == id }
+                    if (v != null && v.parts.isNotEmpty()) PartsBox(v) { details = null } else details = null
                 }
                 lamp?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
