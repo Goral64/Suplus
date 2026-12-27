@@ -377,7 +377,8 @@ class SuplaSession(private val version: Int, private val clock: () -> Long = Sys
         val has = d.getInt(at + 132)
         if (d.getInt(at + 140) < 1) return                   // bez pomiarow
         val m = at + P.METER_HEAD + 2                        // pierwszy pomiar jest biezacy, pomijamy czestotliwosc
-        val amp = if (has and P.METER_CURRENT_OVER_65A != 0) 0.01 else 0.001
+        // MEW-01 ustawia oba znaczniki pradu; dokladnosc 0,01 A obowiazuje tylko wtedy, gdy jest sam OVER_65A (tak jak na serwerze i w oficjalnej aplikacji)
+        val amp = if (has and P.METER_CURRENT_OVER_65A != 0 && has and P.METER_CURRENT == 0) 0.01 else 0.001
         val watt = if (has and P.METER_POWER_KW != 0) 0.01 else 0.00001
         val phases = (0..2).map { i ->
             Phase(

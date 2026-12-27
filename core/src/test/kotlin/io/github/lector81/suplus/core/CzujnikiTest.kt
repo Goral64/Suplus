@@ -188,6 +188,8 @@ class CzujnikiTest {
         assertEquals(listOf("230 V · 1,00 A · 230 W", "231 V · 2,00 A · -462 W", "232 V · 60,00 A · 13,9 kW"), one.meter!!.phases.map { phaseText(it, true) })
         meter(0x101002, listOf(23_000, 0, 0), listOf(8000, 0, 0), listOf(1_840_000, 0, 0))    // duzy prad i moc w kW
         assertEquals("230 V · 80,00 A · 18,4 kW", phaseText(one.meter!!.phases.single(), true))
+        meter(0x100E, listOf(23_000, 0, 0), listOf(3300, 0, 0), listOf(75_900_000, 0, 0))     // MEW-01: oba znaczniki pradu
+        assertEquals("230 V · 3,30 A · 759 W", phaseText(one.meter!!.phases.single(), true))
         get(P.VALUE_UPDATE_B, data(23) { put(1); putInt(7); put(0) })
         assertNull(one.meter)
         assertEquals(listOf("0 W", "7,4 W", "1250 W", "-3,0 W"), listOf(0.0, 7.4, 1250.0, -3.0).map { powerText(it) })
