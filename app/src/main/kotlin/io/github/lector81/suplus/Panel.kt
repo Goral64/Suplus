@@ -66,6 +66,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val store = SettingsStore(app)
     val settings get() = store.flow
     val updater = Updater(app, store, scope)
+    val weather = WeatherSource(store, scope)
     private val sound = Sound()
 
     private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
@@ -181,6 +182,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             var saved = SystemClock.elapsedRealtime()
             while (true) {
                 warnTick()
+                weather.tick()
                 val now = SystemClock.elapsedRealtime()
                 if (settings.value.checkUpdates && settings.value.setupDone && (checked == 0L || now - checked > 6 * 3600_000L)) {
                     checked = now

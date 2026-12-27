@@ -8,6 +8,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import io.github.lector81.suplus.ui.WeatherIcon
+import io.github.lector81.suplus.ui.cityLines
+import io.github.lector81.suplus.ui.C
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -126,6 +138,7 @@ class EkranyTest {
         override fun testSound() = Unit
         override fun checkUpdate() = Unit
         override fun installUpdate() = Unit
+        override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
         override fun enableWakeWord() { sent += "wake" }
@@ -134,10 +147,10 @@ class EkranyTest {
     }
     private val state = UiState(
         settings = Settings(
-            server = "svr5.supla.org", email = "jan@example.com", setupDone = true, outdoor = 17, warn = setOf(1, 9),
+            server = "svr5.supla.org", email = "jan@example.com", setupDone = true, outdoor = 17, city = "Poznań", warn = setOf(1, 9),
             favourites = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16),
         ),
-        link = LinkStatus(Link.OK), channels = views, now = LocalDateTime.of(2026, 12, 21, 18, 42), version = "0.1.0",
+        link = LinkStatus(Link.OK), channels = views, now = LocalDateTime.of(2026, 12, 21, 18, 42), version = "0.1.0", weather = Weather(-1.2, 3, true),
     )
 
     private fun show(ui: UiState = state, tab: Tab = Tab.HOME, page: Page = Page.STATUS) = rule.setContent { PanelScreen(ui, actions, tab, page) }
@@ -397,6 +410,72 @@ class EkranyTest {
         rule.onNodeWithContentDescription("stop: Kuchnia").performClick()
         rule.onNodeWithText("Ogród").performClick()
         assertEquals(listOf("A 6 0", "STOP 6 0", "HOLD 15 0"), sent)
+    }
+
+    // ---- 0.4.0: pogoda ----
+    @Test
+    fun pogodaWlasnyTermometr() {
+        var ui by mutableStateOf(state)
+        rule.setContent { PanelScreen(ui, actions) }
+        rule.onNodeWithText("Pochmurno").assertIsDisplayed()
+        rule.onNodeWithText("-2,4°").assertIsDisplayed()                          // termometr Taras zamiast -1,2 z pogody
+        ui = state.copy(settings = state.settings.copy(outdoor = 0))
+        rule.waitForIdle()
+        rule.onNodeWithText("-1,2°").assertIsDisplayed()
+        ui = state.copy(settings = state.settings.copy(outdoor = 22))             // wlasny termometr milczy: temperatura z pogody
+        rule.waitForIdle()
+        rule.onNodeWithText("-1,2°").assertIsDisplayed()
+        ui = ui.copy(weather = null)                                              // brak internetu: ostatni odczyt z godzina
+        rule.waitForIdle()
+        rule.onNodeWithText("Pochmurno").assertDoesNotExist()
+        rule.onNodeWithText("8,5°").assertIsDisplayed()
+        ui = state.copy(settings = state.settings.copy(outdoor = 0, city = ""), weather = null)
+        rule.waitForIdle()
+        rule.onNodeWithText("Poznań").assertDoesNotExist()
+        rule.onNodeWithText("-2,4°").assertDoesNotExist()
+    }
+
+    @Test fun pogodaDwaWyrazy() { show(set { copy(city = "Nowy Tomyśl", outdoor = 0) }.copy(weather = Weather(17.6, 2, true))); shot("pogoda-dwa-wyrazy") }
+
+    @Test
+    fun pogodaDluga() {
+        show(set { copy(city = "Grodzisk Wielkopolski") }.copy(weather = Weather(-12.4, 56, true), update = UpdateState.Available("9.9.9")))
+        rule.onNodeWithText("Marznąca mżawka").assertIsNotDisplayed()             // nie miesci sie obok aktualizacji
+        rule.onNodeWithText("Grodzisk\nWielkopolski").assertIsDisplayed()
+        shot("pogoda-ciasno")
+    }
+
+    @Test
+    fun pogodaIkony() {
+        rule.setContent {
+            Column(Modifier.background(C.Bg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                for (day in listOf(true, false)) Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) { for (s in Sky.entries) WeatherIcon(s, day, Modifier.size(128.dp, 96.dp)) }
+            }
+        }
+        shot("pogoda-ikony")
+    }
+
+    @Test
+    fun pogodaUstawienia() {
+        var ui by mutableStateOf(state.copy(settings = state.settings.copy(city = ""), cities = CitySearch.Found(listOf(City("Poznań", "Województwo wielkopolskie, Polska", 52.40692, 16.92993), City("Poznań", "Województwo lubelskie, Polska", 51.1, 22.3)))))
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
+        rule.onNodeWithText("Z pogody").performScrollTo()
+        shot("panel-pogoda")
+        rule.onNodeWithText("Poznań · Województwo wielkopolskie, Polska").performClick()
+        assertEquals("Poznań", ui.settings.city)
+        assertEquals(52.41f, ui.settings.cityLat, 0.01f)
+        rule.onNodeWithText("Z pogody").performScrollTo().performClick()
+        assertEquals(0, ui.settings.outdoor)
+    }
+
+    @Test
+    fun pogodaOdpowiedzi() {
+        assertEquals(Weather(4.2, 3, false), parseWeather("""{"latitude":52.4,"current":{"time":"2026-01-15T12:00","interval":900,"temperature_2m":4.2,"weather_code":3,"is_day":0}}"""))
+        assertEquals(listOf(City("Poznań", "Polska", 52.4, 16.9)), parseCities("""{"results":[{"id":1,"name":"Poznań","latitude":52.4,"longitude":16.9,"country":"Polska"}]}"""))
+        assertEquals(emptyList<City>(), parseCities("""{"generationtime_ms":0.5}"""))
+        for (c in listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99)) assertEquals(true, Weather(0.0, c, true).text.isNotEmpty())
+        assertEquals(listOf("Poznań", "Nowy\nTomyśl", "Nowy Dwór\nMazowiecki", ""), listOf("Poznań", "Nowy Tomyśl", "Nowy Dwór Mazowiecki", "").map { cityLines(it) })
     }
 
     /** Yepestis: kolejnosc kanalow w zakladkach. */

@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
             val update by panel.updater.flow.collectAsState()
             val connecting by panel.connecting.collectAsState()
             val setupError by panel.setupError.collectAsState()
+            val weather by panel.weather.flow.collectAsState()
+            val cities by panel.weather.cities.collectAsState()
             val wake by panel.wake.collectAsState()
             val voice by panel.voiceState.collectAsState()
             var now by androidx.compose.runtime.remember { mutableStateOf(LocalDateTime.now()) }
@@ -80,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
-                    voice = voice,
+                    voice = voice, weather = weather, cities = cities,
                     canAutostart = SystemSettings.canDrawOverlays(this),
                 ),
                 actions,
@@ -113,6 +115,7 @@ class MainActivity : ComponentActivity() {
         override fun muteWarning() = panel.mute()
         override fun testSound() = panel.testSound()
         override fun checkUpdate() = panel.updater.check()
+        override fun findCity(name: String) = panel.weather.find(name)
         override fun installUpdate() = panel.updater.install()
         override fun allowAutostart() {
             // Android pozwala otworzyc aplikacje po starcie tylko z tym uprawnieniem

@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.R
 import io.github.lector81.suplus.Settings
+import io.github.lector81.suplus.CitySearch
+import io.github.lector81.suplus.Weather
 import io.github.lector81.suplus.UpdateState
 import io.github.lector81.suplus.VoiceState
 import io.github.lector81.suplus.Warning
@@ -95,6 +97,8 @@ data class UiState(
     val version: String = "",
     val voice: VoiceState = VoiceState.Off,
     val canAutostart: Boolean = false,
+    val weather: Weather? = null,
+    val cities: CitySearch = CitySearch.Idle,
 )
 
 interface Actions {
@@ -113,6 +117,7 @@ interface Actions {
     fun checkUpdate()
     fun installUpdate()
     fun allowAutostart()
+    fun findCity(name: String)
 }
 
 /** Pytanie na srodku ekranu. */
@@ -255,20 +260,7 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
             Txt("%02d:%02d".format(ui.now.hour, ui.now.minute), T.s60, lines = 1)
             Txt("${DAYS[ui.now.dayOfWeek.value - 1]}, ${ui.now.dayOfMonth} ${MONTHS[ui.now.monthValue - 1]}", T.s16, C.Mut, lines = 1)
         }
-        val out = ui.channels.firstOrNull { it.id == ui.settings.outdoor }
-        val old = out?.old
-        val temp = out?.temp ?: old?.temp
-        if (out != null && temp != null) Row(
-            Modifier.background(C.Card, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Cloud, null, Modifier.size(30.dp, 24.dp), tint = if (old == null) C.Blue else C.Mut)
-            Column {
-                Txt(fmt("%.1f °C", temp), T.s24, if (old == null) C.Fg else C.Mut, lines = 1)
-                Txt(if (old != null) "na zewnątrz · ${seenText(old, ui.now)}" else "na zewnątrz" + (out.hum?.let { fmt(" · %.0f%%", it) + " wilg." } ?: ""), T.s16, C.Mut, lines = 1)
-            }
-        }
-        Spacer(Modifier.weight(1f))
+        WeatherBar(ui, Modifier.weight(1f))
         if (ui.update is UpdateState.Available || ui.update is UpdateState.Downloading)
             Btn(onUpdate, Modifier.size(230.dp, 48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
         val (text, color) = linkText(ui.link)
