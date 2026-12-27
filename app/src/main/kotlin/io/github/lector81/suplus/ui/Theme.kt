@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +65,9 @@ object C {
     val Yellow = Color(0xFFFFD36B)
     val Heat = Color(0xFFFF9E6B)
     val Lit = Color(0xFF3A3317)
+    val LitPower = Color(0xFF17352A)
+    val LitWater = Color(0xFF1B3242)
+    val LitAlert = Color(0xFF3D2227)
     val TabOff = Color(0xFF8B98A3)
 }
 
@@ -108,16 +113,17 @@ fun Btn(
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     pad: PaddingValues = PaddingValues(horizontal = 12.dp),
+    describe: String? = if (text == null) label else null,
 ) {
     val color = if (enabled) fg else fg.copy(alpha = 0.4f)
     Box(
-        modifier.clip(shape).background(bg)
+        modifier.ring(shape).clip(shape).background(bg)
             .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick, onClickLabel = label)
-            .semantics { if (text == null && label != null) contentDescription = label }
+            .semantics { if (describe != null) contentDescription = describe }
             .padding(pad),
         contentAlignment = Alignment.Center,
     ) {
-        if (text != null) Txt(text, style, color, lines = 1)
+        if (!text.isNullOrEmpty()) Txt(text, style, color, lines = 1)
         if (icon != null) Icon(icon, null, Modifier.size(iconSize.dp), tint = color)
     }
 }
@@ -129,7 +135,7 @@ fun Chip(text: String, color: Color) {
 
 /** Pasek polozenia: przeciagniecie albo dotkniecie ustawia wartosc, wysylana po puszczeniu palca. */
 @Composable
-fun Bar(value: Int?, modifier: Modifier, label: String, enabled: Boolean = true, onMove: (Int?) -> Unit = {}, onSet: (Int) -> Unit) {
+fun Bar(value: Int?, modifier: Modifier, label: String, enabled: Boolean = true, onMove: (Int?) -> Unit = {}, track: Brush? = null, onSet: (Int) -> Unit) {
     var drag by remember { mutableStateOf<Int?>(null) }
     val set by rememberUpdatedState(onSet)
     val move by rememberUpdatedState(onMove)
@@ -144,16 +150,21 @@ fun Bar(value: Int?, modifier: Modifier, label: String, enabled: Boolean = true,
             ) { ch, _ -> ch.consume(); last = (ch.position.x * 100 / size.width).toInt().coerceIn(0, 100); drag = last; move(last) }
         }
     val v = drag ?: value ?: 0
-    Box(modifier.height(44.dp).semantics { contentDescription = "$label, $v%" }.then(touch), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.fillMaxWidth().height(8.dp).background(C.Btn, CircleShape))
-        if (v > 0) Box(Modifier.fillMaxWidth(v / 100f).height(8.dp).background(C.Blue, CircleShape))
+    val keys = Modifier.adjustable(RoundedCornerShape(12.dp), enabled, false, { value ?: 0 }, onMove, onSet)
+    Box(modifier.height(44.dp).then(keys).semantics { contentDescription = "$label, $v%" }.then(touch), contentAlignment = Alignment.CenterStart) {
+        if (track != null) {
+            // pasek barwy: kolorowe tlo i kolko w miejscu wartosci
+            Box(Modifier.fillMaxWidth().height(14.dp).background(track, CircleShape))
+            Box(Modifier.fillMaxWidth(), contentAlignment = BiasAlignment(v / 50f - 1, 0f)) { Box(Modifier.size(26.dp).background(C.Fg, CircleShape)) }
+        } else Box(Modifier.fillMaxWidth().height(8.dp).background(C.Btn, CircleShape))
+        if (track == null && v > 0) Box(Modifier.fillMaxWidth(v / 100f).height(8.dp).background(C.Blue, CircleShape))
     }
 }
 
 @Composable
 fun Toggle(on: Boolean, label: String, onChange: (Boolean) -> Unit) {
     Box(
-        Modifier.width(60.dp).height(34.dp).clip(CircleShape).background(if (on) C.Acc else C.Btn)
+        Modifier.width(60.dp).height(34.dp).ring(CircleShape).clip(CircleShape).background(if (on) C.Acc else C.Btn)
             .toggleable(on, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = label }.padding(4.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,

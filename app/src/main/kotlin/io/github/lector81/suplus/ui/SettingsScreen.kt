@@ -101,6 +101,14 @@ private fun Line(title: String, hint: String = "", content: @Composable () -> Un
 private fun Switch(title: String, on: Boolean, hint: String = "", change: (Boolean) -> Unit) = Line(title, hint) { Toggle(on, title, change) }
 
 @Composable
+private fun Choice(title: String, hint: String, first: String, second: String, isSecond: Boolean, change: (Boolean) -> Unit) = Line(title, hint) {
+    for ((v, name) in listOf(false to first, true to second)) Btn(
+        { change(v) }, Modifier.height(48.dp), name, style = T.s16,
+        bg = if (v == isSecond) C.Acc else C.Btn, fg = if (v == isSecond) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 18.dp),
+    )
+}
+
+@Composable
 private fun Stepper(title: String, value: String, hint: String = "", less: () -> Unit, more: () -> Unit) = Line(title, hint) {
     Btn(less, Modifier.size(48.dp), "−", label = "$title: mniej", style = T.s24, pad = PaddingValues(0.dp))
     Txt(value, T.s20, modifier = Modifier.width(110.dp), lines = 1, align = TextAlign.Center)
@@ -150,6 +158,13 @@ private fun StatusPage(ui: UiState, actions: Actions) {
 @Composable
 private fun DisplayPage(ui: UiState, actions: Actions) {
     val s = ui.settings
+    Card("KANAŁY NA EKRANIE") {
+        Choice(
+            "Grupuj kanały", if (s.byLocation) "Zakładki to lokalizacje z SUPLA Cloud. Tam zmienisz ich nazwy i przypisanie kanałów." else "Zakładki to rodzaje urządzeń: Bramy, Rolety, Klimat, Światło...",
+            "Według typu", "Według lokalizacji", s.byLocation,
+        ) { v -> actions.change { it.copy(byLocation = v) } }
+        Choice("Światła, włączniki i zawory", "Małe kafelki mieszczą więcej, duże łatwiej trafić palcem.", "Małe", "Duże", s.bigTiles) { v -> actions.change { it.copy(bigTiles = v) } }
+    }
     Card("PRZYGASZANIE") {
         val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)
         Stepper(
@@ -173,12 +188,10 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
     Card("ROLETY") {
-        Line("Wygląd sterowania", if (s.shutterWindow) "Złap dolną krawędź rolety i przesuń. Polecenie idzie po puszczeniu palca." else "Przesuń palcem po pasku albo użyj przycisków.") {
-            for ((window, name) in listOf(false to "Pasek", true to "Okno z roletą")) Btn(
-                { actions.change { it.copy(shutterWindow = window) } }, Modifier.height(48.dp), name, style = T.s16,
-                bg = if (window == s.shutterWindow) C.Acc else C.Btn, fg = if (window == s.shutterWindow) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 18.dp),
-            )
-        }
+        Choice(
+            "Wygląd sterowania", if (s.shutterWindow) "Złap dolną krawędź rolety i przesuń. Polecenie idzie po puszczeniu palca." else "Przesuń palcem po pasku albo użyj przycisków.",
+            "Pasek", "Okno z roletą", s.shutterWindow,
+        ) { v -> actions.change { it.copy(shutterWindow = v) } }
     }
     Card("DŹWIĘK") {
         Switch("Sygnały dźwiękowe", s.soundOn) { v -> actions.change { it.copy(soundOn = v) } }
@@ -350,6 +363,7 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions) {
                 actions.change { it.copy(outdoor = if (it.outdoor == v.id) 0 else v.id) }
             }
         }
+        if (canInvert(v.func) && v.id in s.inverted) Txt("Sprawdź, czy ten czujnik nie jest już odwrócony w SUPLA Cloud. Odwrócenie w obu miejscach się znosi.", T.s16, C.Orange)
     }
 }
 

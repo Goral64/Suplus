@@ -261,6 +261,16 @@ class SuplaClient(
                 "ustawiam ${q.param}%"
             }
 
+            Op.COLOR -> {
+                s.setColor(c.id, q.param, q.param ushr 24, hasWarmth(c.func))
+                "ustawiam kolor"
+            }
+
+            Op.WHITE -> {
+                s.setWarmth(c.id, q.param)
+                "ustawiam barwę bieli"
+            }
+
             Op.TEMP -> {
                 val sp = setpoint(c)
                 val high = q.param + (sp.hi - sp.lo)         // grzanie + chlodzenie: przesuwamy caly zakres

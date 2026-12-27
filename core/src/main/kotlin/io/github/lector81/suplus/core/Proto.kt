@@ -53,6 +53,14 @@ object P {
     const val CHANNEL_STATE = 50                             // TDSC_ChannelState
     const val UNIT = 15
     const val EV_IMPULSE_COUNTER = 20
+    const val EV_ELECTRICITY_METER_V3 = 14
+    const val METER_HEAD = 144                               // TElectricityMeter_ExtendedValue_V3 bez listy pomiarow
+    const val METER_MEASUREMENT = 62
+    const val METER_VOLTAGE = 0x2
+    const val METER_CURRENT = 0x4
+    const val METER_POWER = 0x8
+    const val METER_CURRENT_OVER_65A = 0x1000
+    const val METER_POWER_KW = 0x100000
     const val STATE_BATTERY_LEVEL = 0x4
     const val STATE_BATTERY_POWERED = 0x8
     const val STATE_BATTERY_STATE = 0x20000

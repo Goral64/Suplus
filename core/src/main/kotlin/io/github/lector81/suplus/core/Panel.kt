@@ -2,11 +2,13 @@ package io.github.lector81.suplus.core
 
 /** Zakladki i sekcje ekranu, tak jak w ui.cpp z SupLans. */
 enum class Tab(val title: String) {
-    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel")
+    HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), PANEL("Panel"),
+    /** Lokalizacja z SUPLA Cloud, gdy kanaly sa grupowane wedlug lokalizacji. */
+    ROOM("")
 }
 
 enum class Section(val title: String) {
-    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), POWER("WŁĄCZNIKI"), VALVE("ZAWORY"), TEMP("TEMPERATURA")
+    GATE("BRAMY"), HVAC("TERMOSTATY"), SHUTTER("ROLETY"), SENSOR("CZUJNIKI"), SWITCH("ŚWIATŁO"), POWER("WŁĄCZNIKI"), VALVE("ZAWORY"), TEMP("TEMPERATURA"), METER("LICZNIKI ENERGII")
 }
 
 /** Gniazdka i inne wlaczniki zasilania, pompy, zrodla ciepla. O podziale decyduje funkcja kanalu z SUPLA Cloud, a nie jego ikona. */
@@ -27,7 +29,7 @@ fun sectionOf(v: ChannelView, home: Boolean): Section = when (v.kind) {
     Kind.SHUTTER -> Section.SHUTTER
     Kind.SWITCH -> if (isPower(v.func)) Section.POWER else Section.SWITCH
     Kind.VALVE -> Section.VALVE
-    Kind.READONLY -> if (isMeasure(v.func) && !home) Section.TEMP else Section.SENSOR
+    Kind.READONLY -> if (home) Section.SENSOR else if (isMeasure(v.func)) Section.TEMP else if (v.meter != null) Section.METER else Section.SENSOR
 }
 
 /** Kanaly zakladki. Dom pokazuje ulubione, a bez wyboru wszystko do sterowania i kilka czujnikow. */
@@ -41,6 +43,13 @@ fun channelsFor(tab: Tab, all: List<ChannelView>, favourites: List<Int>, hidden:
     val control = shown.filter { it.kind != Kind.READONLY }
     return control + shown.filter { it.kind == Kind.READONLY }.take(maxOf(0, 32 - control.size))
 }
+
+/** Lokalizacje z widocznymi kanalami, w kolejnosci z serwera. */
+fun roomsOf(all: List<ChannelView>, hidden: Set<Int>): List<Room> =
+    all.filter { it.func != 0 && !it.child && it.id !in hidden }.mapNotNull { it.room }.distinctBy { it.id }
+
+fun channelsIn(room: Int, all: List<ChannelView>, hidden: Set<Int>): List<ChannelView> =
+    all.filter { it.func != 0 && !it.child && it.id !in hidden && it.room?.id == room }
 
 fun visibleTabs(all: List<ChannelView>, hidden: Set<Int>): Set<Tab> =
     all.filter { it.func != 0 && !it.child && it.id !in hidden }.mapTo(mutableSetOf(Tab.HOME, Tab.PANEL)) { tabOf(it) }

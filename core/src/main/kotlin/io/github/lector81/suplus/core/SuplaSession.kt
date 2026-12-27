@@ -38,14 +38,14 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
     val actionResults = ArrayDeque<Int>()
 
     val channels: List<SuplaChannel> get() = map.values.map { c ->
-        val b = batteries[c.id]
-        val u = units[c.id]
-        if (b == null && u == null) c else c.copy(battery = b, units = u)
+        c.copy(battery = batteries[c.id], units = units[c.id], meter = meters[c.id], location = locations[c.locationId] ?: "")
     }
 
     private val map = LinkedHashMap<Int, SuplaChannel>()
     private val batteries = HashMap<Int, Battery>()
     private val units = HashMap<Int, Units>()
+    private val meters = HashMap<Int, Meter>()
+    private val locations = HashMap<Int, String>()
     private val reader = PacketReader()
     private var rrId = 0
     private var relationsFromStart = true
@@ -107,6 +107,28 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         put(0)
         put(0)
         put(if (cct) -1 else 0)
+    })
+
+    /** Kolor 0xRRGGBB i jego jasnosc; biel bez zmian. */
+    fun setColor(channelId: Int, rgb: Int, glow: Int, cct: Boolean) = action(channelId, Action.SET_RGBW, body(16) {
+        put(-1)
+        put(glow.coerceIn(0, 100).toByte())
+        putInt(rgb and 0xFFFFFF)
+        put(0)
+        put(0)
+        put(0)
+        put(if (cct) -1 else 0)
+    })
+
+    /** Barwa bieli: 0 = ciepla, 100 = zimna. */
+    fun setWarmth(channelId: Int, value: Int) = action(channelId, Action.SET_RGBW, body(16) {
+        put(-1)
+        put(-1)
+        putInt(0)
+        put(0)
+        put(0)
+        put(0)
+        put(value.coerceIn(0, 100).toByte())
     })
 
     /** Termostat: setne czesci stopnia, null = bez zmiany. */
@@ -183,8 +205,11 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
                 next = false
             }
 
+            P.LOCATION_UPDATE -> takeLocation(d)
+            P.LOCATION_PACK -> repeat(count(d, P.PACK_MAX)) { takeLocation(d) }
+
             // te paczki nie sa potrzebne, ale serwer czeka na potwierdzenie
-            P.LOCATION_UPDATE, P.LOCATION_PACK, P.GROUP_PACK, P.GROUP_PACK_B, P.GROUP_RELATION_PACK,
+            P.GROUP_PACK, P.GROUP_PACK_B, P.GROUP_RELATION_PACK,
             P.SCENE_PACK, P.SCENE_STATE_PACK -> Unit
 
             else -> next = false
@@ -203,7 +228,9 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
         repeat(count(d, P.PACK_MAX)) {
             d.get()                                          // EOL
             val id = d.int
-            repeat(3) { d.int }                              // urzadzenie, lokalizacja, typ
+            d.int                                            // urzadzenie
+            val locationId = d.int
+            d.int                                            // typ
             val func = d.int
             repeat(2) { d.int }                              // ikony
             d.int                                            // producent, produkt
@@ -230,6 +257,7 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
                 caption = String(raw, 0, end, Charsets.UTF_8),
                 thermoId = old?.thermoId ?: 0,
                 parentId = old?.parentId ?: 0,
+                locationId = locationId,
             )
             if (isGeneral(func)) askConfig(id)
             changes++
@@ -294,8 +322,40 @@ class SuplaSession(private val version: Int, private val send: (ByteArray) -> Un
                 d.position(d.position() + 11)                // koszt, cena, waluta
                 setUnits(id, Units("", text(d, 9).replace("m3", "m³"), null))
             }
+            if (type == P.EV_ELECTRICITY_METER_V3 && size >= P.METER_HEAD + P.METER_MEASUREMENT) takeMeter(id, d)
             d.position(end)
         }
+    }
+
+    private fun takeMeter(id: Int, d: ByteBuffer) {
+        val at = d.position()
+        val has = d.getInt(at + 132)
+        if (d.getInt(at + 140) < 1) return                   // bez pomiarow
+        val m = at + P.METER_HEAD + 2                        // pierwszy pomiar jest biezacy, pomijamy czestotliwosc
+        val amp = if (has and P.METER_CURRENT_OVER_65A != 0) 0.01 else 0.001
+        val watt = if (has and P.METER_POWER_KW != 0) 0.01 else 0.00001
+        val phases = (0..2).map { i ->
+            Phase(
+                i + 1,
+                if (has and P.METER_VOLTAGE != 0) (d.getShort(m + 2 * i).toInt() and 0xFFFF) * 0.01 else null,
+                if (has and (P.METER_CURRENT or P.METER_CURRENT_OVER_65A) != 0) (d.getShort(m + 6 + 2 * i).toInt() and 0xFFFF) * amp else null,
+                if (has and (P.METER_POWER or P.METER_POWER_KW) != 0) d.getInt(m + 12 + 4 * i) * watt else null,
+            )
+        }
+        val meter = Meter(
+            if (phases[0].watts == null) null else phases.sumOf { it.watts ?: 0.0 },
+            phases.filter { (it.volts ?: 0.0) != 0.0 || (it.amps ?: 0.0) != 0.0 || (it.watts ?: 0.0) != 0.0 },
+        )
+        if (meters.put(id, meter) != meter) changes++
+    }
+
+    private fun takeLocation(d: ByteBuffer) {
+        d.get()                                              // EOL
+        val id = d.int
+        val n = d.int
+        if (n < 0 || n > P.CAPTION || n > d.remaining()) throw ProtocolException("nieprawidłowa nazwa lokalizacji")
+        val name = text(d, n)
+        if (locations.put(id, name) != name) changes++
     }
 
     private fun takeConfig(d: ByteBuffer) {

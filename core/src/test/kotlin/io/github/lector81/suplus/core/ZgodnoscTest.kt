@@ -97,7 +97,8 @@ class ZgodnoscTest {
             assertEquals(r[18], listOf(b(s.ok), b(s.cool), b(s.dual), if (s.ok) s.lo else 0, if (s.ok) s.hi else 0).joinToString(","), m)
             assertEquals(r[19].toInt(), if (kindOf(c.func) == Kind.HVAC) hvacMode(c).ordinal else 0, m)
             assertEquals(r[20] == "1", canWarn(c.func), m)
-            assertContentEquals(r.drop(21), Op.entries.map { o -> decide(c, inv, o).let { "${it.action}|${it.why}" } }, m)
+            // Swiadoma roznica: po zalaniu i recznym zamknieciu Suplus nie otwiera zaworu
+            if (valveBlock(valveAlert(c)).isEmpty()) assertContentEquals(r.drop(21), Op.entries.take(8).map { o -> decide(c, inv, o).let { "${it.action}|${it.why}" } }, m)
         }
     }
 

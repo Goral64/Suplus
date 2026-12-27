@@ -210,6 +210,7 @@ class VoiceParser(channels: List<ChannelView>, hidden: Set<Int> = emptySet()) {
                 val open = verb == Verb.OPEN
                 when {
                     p != null -> VoiceCommand(Op.SET, v.id, if (open) 100 - p else p) to ""     // SUPLA liczy procent zamkniecia
+                    open && valveBlock(v.valve).isNotEmpty() -> no("${valveBlock(v.valve)}.")
                     v.kind != Kind.GATE -> VoiceCommand(if (open) Op.A else Op.B, v.id) to ""
                     v.gate == Gate.UNKNOWN -> VoiceCommand(Op.HOLD, v.id) to ""                 // bez czujnika zostaje impuls, po potwierdzeniu
                     v.gate == Gate.PARTIAL -> VoiceCommand(Op.HOLD, v.id) to ""

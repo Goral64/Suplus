@@ -1,6 +1,9 @@
 package io.github.lector81.suplus.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,13 +37,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -56,10 +67,13 @@ import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.Room
 import io.github.lector81.suplus.core.Tab
 import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.core.channelsFor
+import io.github.lector81.suplus.core.channelsIn
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.roomsOf
 import io.github.lector81.suplus.core.visibleTabs
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -111,8 +125,10 @@ private val ICONS = mapOf(
 )
 
 @Composable
-fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPage: Page = Page.STATUS) {
+fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPage: Page = Page.STATUS, startRoom: Int = 0) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    var room by rememberSaveable { mutableStateOf(startRoom) }
+    var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
     var question by remember { mutableStateOf<Question?>(null) }
 
     // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
@@ -121,10 +137,13 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
         val k = (maxWidth.value / 1280f).coerceIn(0.6f, 1.6f)
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f))) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                val tabs = remember(ui.channels, ui.settings.hidden) { visibleTabs(ui.channels, ui.settings.hidden) }
-                if (tab !in tabs) tab = Tab.HOME
+                val byRoom = ui.settings.byLocation
+                val tabs = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, ui.settings.hidden) }
+                val rooms = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) roomsOf(ui.channels, ui.settings.hidden) else emptyList() }
+                if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
+                BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
                 // po minucie bez dotyku wracamy na ekran glowny
-                LaunchedEffect(ui.lastTouch, tab) {
+                LaunchedEffect(ui.lastTouch, tab, room) {
                     if (tab != Tab.HOME && tab != Tab.PANEL) {
                         delay(60_000)
                         tab = Tab.HOME
@@ -132,7 +151,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 if (!ui.settings.setupDone && ui.link.link != Link.OK) SetupScreen(ui, actions)
                 else Row(Modifier.fillMaxSize()) {
-                    SideBar(tab, tabs) { tab = it }
+                    SideBar(tab, tabs, rooms, room, ui.channels) { t, r -> tab = t; room = r }
                     Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
                         Header(ui, { tab = Tab.PANEL }) {
                             if (ui.settings.voiceInfo) actions.listen()
@@ -146,19 +165,19 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        key(tab) {
+                        key(tab, room) {
                             if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage) { question = it }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
                                 val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden) {
-                                    channelsFor(tab, ui.channels, ui.settings.favourites, ui.settings.hidden)
+                                    if (tab == Tab.ROOM) channelsIn(room, ui.channels, ui.settings.hidden) else channelsFor(tab, ui.channels, ui.settings.favourites, ui.settings.hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                                     if (list.isEmpty()) Txt(
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )
-                                    else Sections(list, tab == Tab.HOME, width, ui.settings, ui.now, actions) { question = it }
+                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }))
                                 }
                             }
                         }
@@ -166,6 +185,10 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 Toast(ui.message)
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
+                lamp?.let { id ->
+                    val v = ui.channels.firstOrNull { it.id == id }
+                    if (v?.light != null) LampBox(v, actions) { lamp = null } else lamp = null
+                }
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
             }
@@ -175,16 +198,17 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
 }
 
 @Composable
-private fun SideBar(tab: Tab, visible: Set<Tab>, onTab: (Tab) -> Unit) {
-    val high = if (visible.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
+private fun SideBar(tab: Tab, visible: Set<Tab>, rooms: List<Room>, room: Int, channels: List<ChannelView>, onTab: (Tab, Int) -> Unit) {
+    val high = if (visible.size + rooms.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
     Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(20.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 72) 6.dp else 8.dp)) {
-                for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab, high) { onTab(t) }
+                for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab, high) { onTab(t, 0) }
+                for (r in rooms) RoomButton(r, tab == Tab.ROOM && r.id == room, high, channels) { onTab(Tab.ROOM, r.id) }
             }
-            TabButton(Tab.PANEL, tab == Tab.PANEL, high) { onTab(Tab.PANEL) }
+            TabButton(Tab.PANEL, tab == Tab.PANEL, high) { onTab(Tab.PANEL, 0) }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFF222C33)))
     }
@@ -194,11 +218,25 @@ private fun SideBar(tab: Tab, visible: Set<Tab>, onTab: (Tab) -> Unit) {
 private fun TabButton(t: Tab, on: Boolean, high: Int, onClick: () -> Unit) {
     val c = if (on) C.Fg else C.TabOff
     Column(
-        Modifier.size(84.dp, high.dp).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side).clickable(role = Role.Tab, onClick = onClick),
+        Modifier.size(84.dp, high.dp).ring(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side).clickable(role = Role.Tab, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(ICONS.getValue(t)(), null, Modifier.height(24.dp).widthIn(max = 32.dp), tint = c)
         Txt(t.title, T.s16.copy(fontSize = 15.sp), c, lines = 1)
+    }
+}
+
+/** Zakladka lokalizacji: nazwa i temperatura, jesli jest tam termometr. */
+@Composable
+private fun RoomButton(r: Room, on: Boolean, high: Int, channels: List<ChannelView>, onClick: () -> Unit) {
+    val temp = channels.firstOrNull { it.room?.id == r.id && it.temp != null }?.temp
+    Column(
+        Modifier.size(84.dp, high.dp).ring(RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(if (on) C.Tile else C.Side)
+            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Txt(r.name, T.s16.copy(fontSize = 15.sp, lineHeight = 18.sp), if (on) C.Fg else C.TabOff, lines = if (temp == null) 3 else 2, align = TextAlign.Center)
+        if (temp != null) Txt(fmt("%.1f°", temp), T.s16.copy(fontSize = 14.sp, lineHeight = 17.sp), if (on) C.Blue else C.TabOff, lines = 1)
     }
 }
 
@@ -255,18 +293,29 @@ private fun Toast(message: Pair<Int, String>) {
     }
 }
 
+/** Przyciemnione tlo pod oknem. Pilot nie wychodzi poza okno, a Wstecz je zamyka. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun Shade(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val inside = remember { FocusRequester() }
+    val click by rememberUpdatedState(onClick)
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    BackHandler(onBack = onClick)
+    LaunchedEffect(keys) { if (keys) runCatching { inside.requestFocus() } }
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClick),
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)).pointerInput(Unit) { detectTapGestures { click() } },
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) { Box(Modifier.focusRequester(inside).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) { content() } }
 }
+
+/** Dotkniecia wewnatrz okna nie zamykaja go. */
+@Composable
+internal fun Modifier.keepTaps() = pointerInput(Unit) { detectTapGestures { } }
 
 @Composable
 private fun QuestionBox(q: Question, close: () -> Unit) = Shade(close) {
     Column(
-        Modifier.width(560.dp).background(C.Card, RoundedCornerShape(28.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(32.dp),
+        Modifier.width(560.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Txt(q.title, T.s24)
@@ -281,7 +330,8 @@ private fun QuestionBox(q: Question, close: () -> Unit) = Shade(close) {
 @Composable
 private fun WarningBox(list: List<Warning>, mute: () -> Unit) = Shade(mute) {
     Column(
-        Modifier.width(760.dp).background(C.Card, RoundedCornerShape(28.dp)).border(3.dp, C.Orange, RoundedCornerShape(28.dp)).padding(36.dp),
+        Modifier.width(760.dp).background(C.Card, RoundedCornerShape(28.dp)).border(3.dp, C.Orange, RoundedCornerShape(28.dp))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = mute).padding(36.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Warning, null, Modifier.size(42.dp), tint = C.Orange)
