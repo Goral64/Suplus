@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.5.6
+- Poprawione natężenie prądu z liczników MEW-01: było 10 razy za duże, np. 33 A zamiast 3,3 A.
+
 ## 0.5.5
 - **Powiadomienia według rodzaju:** w Panel → Powiadomienia włączysz jednym przyciskiem np. wszystkie bramy, okna, ruch albo światła.
 - **Czytanie powiadomień na głos:** wszystkie albo tylko alarmy. Najpierw dźwięk, potem głos.
