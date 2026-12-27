@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             val notices by panel.history.collectAsState()
             val popup by panel.popup.collectAsState()
             val away by panel.away.collectAsState()
+            val speech by panel.speech.status.collectAsState()
             val weather by panel.weather.flow.collectAsState()
             val cities by panel.weather.cities.collectAsState()
             val wake by panel.wake.collectAsState()
@@ -87,7 +88,7 @@ class MainActivity : ComponentActivity() {
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
-                    voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, asleep = dimmed, notices = notices, popup = popup,
+                    voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, asleep = dimmed, speech = speech, notices = notices, popup = popup,
                     canAutostart = SystemSettings.canDrawOverlays(this),
                 ),
                 actions,
@@ -126,6 +127,11 @@ class MainActivity : ComponentActivity() {
         override fun clearNotices() = panel.clearNotices()
         override fun testNotice(kind: Int) = panel.testNotice(kind)
         override fun hideOffline(ids: Set<Int>) = panel.hideOffline(ids)
+        override fun testSpeech() = panel.testSpeech()
+        override fun speechSettings() {
+            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { panel.say("Otwórz w ustawieniach Androida: Zamiana tekstu na mowę.") }
+        }
         override fun findCity(name: String) = panel.weather.find(name)
         override fun installUpdate() = panel.updater.install()
         override fun allowAutostart() {

@@ -157,6 +157,8 @@ class EkranyTest {
         override fun clearNotices() { sent += "wyczysc" }
         override fun testNotice(kind: Int) { sent += "dzwiek $kind" }
         override fun hideOffline(ids: Set<Int>) { sent += "offline ${ids.sorted()}" }
+        override fun testSpeech() { sent += "mow" }
+        override fun speechSettings() { sent += "ustawienia mowy" }
         override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
@@ -693,6 +695,43 @@ class EkranyTest {
         assertEquals(true to true, ui.settings.shutterWindow to ui.settings.shutterHome)
         rule.onNodeWithText("Pasek").performClick()
         assertEquals(false, ui.settings.shutterWindow)
+    }
+
+    // ---- 0.5.5 ----
+    @Test
+    fun rodzajePowiadomien() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.NOTICES) }
+        assertEquals(true, ui.settings.notifies(10, 1000) && ui.settings.notifies(18, 500) && !ui.settings.notifies(14, 140))
+        rule.onNodeWithText("Światła").performClick()
+        assertEquals(true, ui.settings.notifies(14, 140) && ui.settings.notifies(15, 140) && !ui.settings.notifies(19, 130))
+        ui = ui.copy(settings = ui.settings.copy(notifyFlip = setOf(14)))         // jedna lampa wylaczona osobno
+        rule.onNodeWithText("Światła · ", substring = true).performClick()        // znow caly rodzaj
+        assertEquals(emptySet<Int>(), ui.settings.notifyFlip)
+        rule.onNodeWithText("Bramy i drzwi").performClick()
+        rule.onNodeWithText("Wszystkie").performClick()
+        assertEquals(2, ui.settings.noticeRead)
+        shot("panel-powiadomienia-rodzaje")
+        rule.onNodeWithText("Wypróbuj głos").performScrollTo().performClick()
+        assertEquals("mow", sent.last())
+        rule.onNodeWithText("Światła").performScrollTo().performClick()
+        assertEquals(false, ui.settings.notifies(14, 140))
+    }
+
+    @Test
+    fun odpowiedziGlosem() {
+        show(set { copy(voiceAnswer = true) }.copy(speech = SpeechStatus.READY), Tab.PANEL, Page.VOICE)
+        rule.onNodeWithText("Wypróbuj głos").assertIsDisplayed()
+        shot("panel-glos-odpowiedzi")
+    }
+
+    @Test
+    fun brakPolskiegoGlosu() {
+        show(set { copy(voiceAnswer = true) }.copy(speech = SpeechStatus.MISSING), Tab.PANEL, Page.VOICE)
+        rule.onNodeWithText("Brak polskiego głosu").assertIsDisplayed()
+        rule.onNodeWithText("Ustawienia mowy").performClick()
+        assertEquals("ustawienia mowy", sent.last())
     }
 
     @Test

@@ -18,8 +18,8 @@ fun canNotify(func: Int): Boolean = when (kindOf(func)) {
     else -> false
 }
 
-/** Zalanie i zawory powiadamiaja od razu, pozostale kanaly wlacza uzytkownik. */
-fun notifiesByDefault(func: Int): Boolean = func == 1000 || kindOf(func) == Kind.VALVE
+/** Zalanie i zawory powiadamiaja od razu, pozostale rodzaje wlacza uzytkownik. */
+val DEFAULT_NOTICES = setOf(NoticeType.FLOOD, NoticeType.VALVE)
 
 /** Porownuje kolejne stany kanalow i zamienia zmiany na powiadomienia. Pamiec przetrwa ponowne uruchomienie, wiec nic sie nie powtarza. */
 class Notices(saved: String = "") {

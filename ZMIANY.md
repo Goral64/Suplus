@@ -1,5 +1,11 @@
 # Co się zmieniło
 
+## 0.5.5
+- **Powiadomienia według rodzaju:** w Panel → Powiadomienia włączysz jednym przyciskiem np. wszystkie bramy, okna, ruch albo światła.
+- **Czytanie powiadomień na głos:** wszystkie albo tylko alarmy. Najpierw dźwięk, potem głos.
+- **Odpowiedzi głosem** na polecenia i pytania (Panel → Głos).
+- Czytanie i odpowiedzi są domyślnie wyłączone i wymagają polskiego głosu w tablecie, zwykle z usług Google.
+
 ## 0.5.4
 - **Energia oddana:** licznik dwukierunkowy, np. przy fotowoltaice, pokazuje osobno energię pobraną i oddaną.
 - **Woda, gaz i ciepło** mają własne pole z dużymi kafelkami w zakładce Czujniki.
