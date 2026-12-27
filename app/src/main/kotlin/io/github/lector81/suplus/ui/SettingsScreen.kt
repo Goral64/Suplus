@@ -461,8 +461,14 @@ private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
     val days = remember(ui.notices) { byDay(ui.notices) }
     val seen = remember { s.noticesSeen }
     LaunchedEffect(ui.notices.size) { if (unread(ui) > 0) actions.readNotices() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
+    var setup by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Option("Historia", !setup) { setup = false }
+        Option("Ustawienia powiadomień", setup) { setup = true }
+    }
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (setup) item {
             Card("USTAWIENIA") {
                 NoticeTypes(ui, actions)
                 Choice("Nowe powiadomienie", if (s.noticePopup) "Okienko na ekranie i czerwony dzwonek. Ekran się rozjaśnia." else "Tylko czerwony dzwonek, do ręcznego odczytania.", "Tylko dzwonek", "Okienko na ekranie", s.noticePopup) { v -> actions.change { it.copy(noticePopup = v) } }
@@ -482,17 +488,18 @@ private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
                 Txt("Powiadomienia tworzy Suplus i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
             }
         }
-        item {
+        if (!setup) item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(if (ui.notices.isEmpty()) "HISTORIA" else "HISTORIA · ${ui.notices.size}", T.s16, C.Mut, Modifier.weight(1f), lines = 1)
                 if (ui.notices.isNotEmpty()) Btn({ ask(Question("Wyczyścić historię?", "Usunięte zostaną wszystkie powiadomienia z tego tabletu, także z listy pod dzwonkiem.", "Wyczyść") { actions.clearNotices() }) }, Modifier.height(44.dp), "Wyczyść historię", style = T.s16)
             }
         }
-        if (days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
-        for ((day, list) in days) {
+        if (!setup && days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
+        if (!setup) for ((day, list) in days) {
             item { Txt(dayTitle(day, ui.now.toLocalDate()), T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1) }
             items(list) { NoticeRow(it, ui.now, it.at > seen, days = false) }
         }
+    }
     }
 }
 
