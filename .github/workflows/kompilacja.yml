@@ -24,6 +24,11 @@ jobs:
       staly: ${{ steps.klucz.outputs.staly }}
     steps:
       - uses: actions/checkout@v4
+      # Robolectric pobiera duzy obraz Androida z Maven Central; bez pamieci podrecznej czeste kompilacje dostaja blad 429
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
