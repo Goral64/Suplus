@@ -104,6 +104,7 @@ data class UiState(
     val version: String = "",
     val voice: VoiceState = VoiceState.Off,
     val canAutostart: Boolean = false,
+    val hasCamera: Boolean = false,                          // przednia kamera
     val weather: Weather? = null,
     val cities: CitySearch = CitySearch.Idle,
     val scenes: List<Scene> = emptyList(),
@@ -131,6 +132,7 @@ interface Actions {
     fun listen()
     fun closeVoice()
     fun enableWakeWord()
+    fun enableCamera()
     fun runVoice(commands: List<VoiceCommand>)
     fun checkUpdate()
     fun installUpdate()
