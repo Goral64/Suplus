@@ -24,6 +24,8 @@ import io.github.lector81.suplus.core.Scene
 import io.github.lector81.suplus.core.Group
 import java.time.LocalDate
 import java.time.ZonedDateTime
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -510,6 +512,54 @@ class EkranyTest {
         rule.onNodeWithText("zalania", substring = true).assertIsDisplayed()
         rule.onAllNodesWithText("Otwórz").onLast().performClick()
         assertEquals("grupa A 5 1", sent.last())
+    }
+
+    // ---- 0.5.1 ----
+    @Test
+    fun scenyIGrupyNaEkranieGlownym() {
+        show(more.copy(settings = state.settings.copy(homeScenes = listOf(3, 2, 99), homeGroups = listOf(2))))
+        shot("ekran-glowny-sceny")
+        rule.onNodeWithText("Dobranoc").assertDoesNotExist()
+        rule.onNodeWithContentDescription("uruchom: Kino domowe").performClick()
+        rule.onNodeWithContentDescription("przerwij: Wyjście z domu").performClick()
+        rule.onNodeWithContentDescription("zamknij: Rolety").performClick()
+        assertEquals(listOf("scena 3 true", "scena 2 false", "grupa B 2 0"), sent)
+    }
+
+    @Test
+    fun lupka() {
+        var ui by mutableStateOf(more)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.CHANNELS) }
+        shot("panel-kanaly-lupka")
+        rule.onNode(hasSetTextAction()).performTextInput("swiatla par")
+        rule.onNodeWithText("Światła na parterze").assertIsDisplayed()
+        rule.onNodeWithText("EKRAN GŁÓWNY").assertDoesNotExist()
+        rule.onNodeWithText("Ekran główny").performClick()
+        assertEquals(listOf(1), ui.settings.homeGroups)
+        rule.onNodeWithContentDescription("wyczyść").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("syp")
+        rule.onAllNodesWithText("Sypialnia").onFirst().assertIsDisplayed()
+        rule.onNodeWithText("Furtka").assertDoesNotExist()
+        shot("panel-szukanie")
+        rule.onNode(hasSetTextAction()).performTextInput("qq")
+        rule.onNodeWithText("Nic nie pasuje", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun powrotNaEkranGlowny() {
+        var ui by mutableStateOf(state)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { PanelScreen(ui, actions, Tab.LIGHTS) }
+        rule.mainClock.advanceTimeBy(50_000)
+        rule.onNodeWithText("BRAMY").assertDoesNotExist()
+        rule.mainClock.advanceTimeBy(20_000)
+        rule.onNodeWithText("BRAMY").assertExists()                               // domyslnie po minucie
+        ui = state.copy(settings = state.settings.copy(homeAfter = 0))
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("Światło").performClick()
+        rule.mainClock.advanceTimeBy(30 * 60_000L)
+        rule.onNodeWithText("BRAMY").assertDoesNotExist()                         // nigdy
     }
 
     @Test

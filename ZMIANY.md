@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.5.1
+- **Lupka w Panel → Kanały:** szuka po nazwie, rodzaju i lokalizacji, także bez polskich liter.
+- **Sceny i grupy na ekranie głównym:** zaznacz „Ekran główny” przy scenie lub grupie w Panel → Kanały.
+- **Powrót na ekran główny** po 1, 5 albo 15 minutach bez dotyku albo nigdy (Panel → Ekran i dźwięk → Panel ścienny).
+
 ## 0.5.0
 - **Sceny z SUPLA** w nowej zakładce: uruchamianie i przerywanie, z czasem do końca.
 - **Grupy z SUPLA** w nowej zakładce: światła, włączniki, rolety, termostaty, zawory i bramy. Grupa bram, drzwi i zaworów zawsze pyta przed otwarciem.

@@ -17,6 +17,8 @@ data class Settings(
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
+    val homeScenes: List<Int> = emptyList(),                 // sceny i grupy na ekranie glownym
+    val homeGroups: List<Int> = emptyList(),
     val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
     val inverted: Set<Int> = emptySet(),
@@ -42,6 +44,7 @@ data class Settings(
     val dimSec: Int = 120,                                   // po tylu sekundach bez dotyku ekran przygasa, 0 = nigdy
     val dimLevel: Int = 10,                                  // 0 = czarny ekran
     val saver: Int = 0,                                      // wygaszacz: 0 = brak, 1 = zegar, 2 = z pogoda, 3 = z prognoza
+    val homeAfter: Int = 1,                                  // po tylu minutach bez dotyku wracaj na ekran glowny, 0 = nigdy
     val keepOn: Boolean = true,
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
@@ -80,6 +83,9 @@ class SettingsStore(context: Context) : PinStore {
             putString("email", s.email)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
+            putString("fsc", s.homeScenes.joinToString(","))
+            putString("fgr", s.homeGroups.joinToString(","))
+            putInt("back", s.homeAfter)
             putString("order", s.order.joinToString(","))
             putString("hid", s.hidden.joinToString(","))
             putString("inv", s.inverted.joinToString(","))
@@ -153,6 +159,9 @@ class SettingsStore(context: Context) : PinStore {
             email = prefs.getString("email", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
+            homeScenes = ids("fsc"),
+            homeGroups = ids("fgr"),
+            homeAfter = prefs.getInt("back", d.homeAfter).coerceIn(0, 60),
             order = ids("order"),
             hidden = ids("hid").toSet(),
             inverted = ids("inv").toSet(),

@@ -1,5 +1,7 @@
 package io.github.lector81.suplus.core
 
+import java.text.Normalizer
+
 /** Zakladki i sekcje ekranu, tak jak w ui.cpp z SupLans. */
 enum class Tab(val title: String) {
     HOME("Dom"), GATES("Bramy"), SHUTTERS("Rolety"), CLIMATE("Klimat"), LIGHTS("Światło"), POWER("Włączniki"), SENSORS("Czujniki"), OTHER("Inne"), SCENES("Sceny"), GROUPS("Grupy"), PANEL("Panel"),
@@ -49,6 +51,15 @@ fun ordered(all: List<ChannelView>, order: List<Int>): List<ChannelView> {
     if (order.isEmpty()) return all
     val at = order.withIndex().associate { (i, id) -> id to i }
     return all.sortedBy { at[it.id] ?: Int.MAX_VALUE }        // sortowanie jest stabilne
+}
+
+/** Tekst do porownywania: male litery bez polskich znakow. */
+fun plain(s: String): String = Normalizer.normalize(s.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).filter { it.category != CharCategory.NON_SPACING_MARK }
+
+/** Czy kazde wpisane slowo wystepuje w ktoryms z tekstow; puste zapytanie pasuje do wszystkiego. */
+fun matches(query: String, vararg texts: String): Boolean {
+    val all = plain(texts.joinToString(" "))
+    return plain(query).split(' ').all { it in all }
 }
 
 /** Grupa, w ktorej kanal stoi na ekranie: lokalizacja (0 = zakladki wedlug rodzaju) i sekcja. */
