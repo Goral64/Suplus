@@ -213,7 +213,7 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions, details: (Int
         WorkIcon(v.work)
         Column(Modifier.weight(1f).opens(v, details)) {
             Txt(v.name, T.s20, lines = 1)
-            if (v.master != null) Txt("podrzędny: ${v.master}", T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1)
+            if (v.master != null) Txt("${if (tight) "podrz." else "podrzędny:"} ${v.master}", T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1)
         }
         if (!tight) BatteryIcon(v.battery)
         val mode = when (v.mode) {
