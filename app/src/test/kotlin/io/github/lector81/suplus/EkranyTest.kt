@@ -255,6 +255,17 @@ class EkranyTest {
         for (t in listOf("37 W", "1922 W", "243 V · 0,29 A", "230 V · 6,20 A · 1420 W", "42,00 kWh")) rule.onNodeWithText(t).assertExists()
     }
 
+    @Test
+    fun mocGniazdka() {
+        val list = raw.map { if (it.id == 19) it.copy(meterId = 36) else if (it.id == 20) it.copy(meterId = 37) else it }
+        show(state.copy(channels = viewsOf(list, emptySet())), Tab.POWER)
+        rule.onNodeWithText("Wł. 37 W").assertIsDisplayed()
+        rule.onNodeWithText("1922 W", substring = true).assertDoesNotExist()        // wylaczone gniazdko nie pokazuje mocy
+        shot("ekran-moc-gniazdka")
+    }
+
+    @Test fun ostatnieZamkniecie() { show(state.copy(lastExit = "za mało pamięci, 27.12 21:40"), Tab.PANEL); rule.onNodeWithText("Ostatnie zamknięcie: za mało pamięci, 27.12 21:40").assertExists() }
+
     @Test fun podpowiedzOdwroconego() { show(set { copy(inverted = setOf(1), favourites = emptyList()) }, Tab.PANEL, Page.CHANNELS); rule.onNodeWithText("Sprawdź, czy ten czujnik", substring = true).assertExists() }
 
     // ---- kanaly offline ----
@@ -364,6 +375,19 @@ class EkranyTest {
         shot("pilot-roleta")
         press(listOf(Key.DirectionCenter))
         assertEquals(listOf("SET 6 45"), sent)
+    }
+
+    @Test
+    fun pilotPotwierdzaPolecenieGlosowe() {
+        val text = "otwórz bramę wjazdową"
+        var ui by mutableStateOf(state.copy(voice = VoiceState.Listening()))
+        rule.setContent { CompositionLocalProvider(LocalInputModeManager provides Keys) { PanelScreen(ui, actions) } }
+        rule.onNodeWithText("Anuluj").assertIsFocused()
+        ui = ui.copy(voice = VoiceState.Reply(text, VoiceParser(views).parse(text)))
+        rule.waitForIdle()
+        rule.onNodeWithText("Anuluj").assertIsFocused()
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        assertEquals(listOf("A 1 0"), sent)
     }
 
     @Test

@@ -1,5 +1,14 @@
 # Co się zmieniło
 
+## 0.5.7
+- **Rozjaśnianie ekranu bez dotyku:** przygaszony ekran może rozjaśnić czujnik ruchu lub otwarcia z SUPLA albo ruch przed przednią kamerą tabletu
+  (Panel → Ekran i dźwięk → Rozjaśnianie bez dotyku). Autor: [Goral64](https://github.com/Goral64), dziękujemy!
+- **Nowe uprawnienie do kamery:** kamera jest domyślnie wyłączona, a Android zapyta o zgodę dopiero po jej włączeniu. Obraz nie jest zapisywany ani wysyłany.
+- **Liczniki przypisane do gniazdek i świateł** są znowu widoczne, a włączone gniazdko lub światło pokazuje pobieraną moc.
+- **Zawór na zwykłym przekaźniku** pokazuje właściwy stan i reaguje na polecenia.
+- **Pilot w telewizorze:** po poleceniu głosowym można nim potwierdzić pytanie.
+- **„OK Supla”:** jeśli aplikacja zamknie się zaraz po włączeniu nasłuchu, przy następnym otwarciu sama go wyłączy. Powód ostatniego zamknięcia jest w Panel → Stan (Android 11 i nowsze).
+
 ## 0.5.6
 - Poprawione natężenie prądu z liczników MEW-01: było 10 razy za duże, np. 33 A zamiast 3,3 A.
 

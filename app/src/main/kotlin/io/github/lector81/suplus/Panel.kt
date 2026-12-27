@@ -166,13 +166,15 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     )
 
     private val wakeWord = WakeWord(
-        app.assets,
+        app.assets, Guard(app),
         onHeard = { wake.value++; listen() },
         onError = { store.update { s -> s.copy(wakeWord = false) }; say(it) },
     )
     /** Glos panelu. Gdy mowi, nie slucha hasla, zeby sam siebie nie wywolal. */
     val speech = Speech(app, scope) { updateWakeWord() }
     private var front = false
+    /** Ostatnie zamkniecie aplikacji, do pokazania w Stanie. */
+    val lastExit: String = exitText(app)
     val listeningForWakeWord get() = wakeWord.running
 
     /** Panel jest na wierzchu albo zaslonilo go cos innego, np. rozmowa z domofonu: wtedy od razu oddaje mikrofon. */
@@ -295,6 +297,11 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private var soundAt = 0L
 
     init {
+        // aplikacja padla zaraz po wlaczeniu nasluchu: bez tego zamykalaby sie przy kazdym otwarciu
+        if (Guard(app).failed() && settings.value.wakeWord) {
+            store.update { it.copy(wakeWord = false) }
+            say("Suplus zamknął się podczas nasłuchu „OK Supla”, więc nasłuch jest wyłączony. Włączysz go ponownie w Panel → Głos.")
+        }
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = client.retryNow()
         })

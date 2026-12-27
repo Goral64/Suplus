@@ -157,6 +157,7 @@ private fun StatusPage(ui: UiState, actions: Actions) {
         Txt("Serwer: ${ui.settings.server.ifEmpty { "nie ustawiono" }}", T.s20)
         Txt("Kanały: ${ui.channels.size}", T.s20)
         Txt("Wersja: ${ui.version}", T.s20)
+        if (ui.lastExit.isNotEmpty()) Txt("Ostatnie zamknięcie: ${ui.lastExit}", T.s20)
     }
     Card("AKTUALIZACJA") {
         val u = ui.update

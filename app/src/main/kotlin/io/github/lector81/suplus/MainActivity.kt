@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
                 UiState(
                     settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
-                    blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME,
+                    blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit,
                     voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, asleep = dimmed, speech = speech, notices = notices, popup = popup,
                     canAutostart = SystemSettings.canDrawOverlays(this), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
                 ),
@@ -121,7 +121,10 @@ class MainActivity : ComponentActivity() {
 
     private val actions = object : Actions {
         override fun enableCamera() = askCamera.launch(Manifest.permission.CAMERA)
-        override fun enableWakeWord() = askWake.launch(Manifest.permission.RECORD_AUDIO)
+        override fun enableWakeWord() {
+            if (hasMicrophone(this@MainActivity)) askWake.launch(Manifest.permission.RECORD_AUDIO)
+            else panel.say("To urządzenie nie zgłasza mikrofonu, więc „OK Supla” tu nie zadziała.")
+        }
         override fun listen() {
             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) panel.listen()
             else askMic.launch(Manifest.permission.RECORD_AUDIO)
