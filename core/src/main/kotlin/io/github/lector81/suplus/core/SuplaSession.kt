@@ -387,9 +387,11 @@ class SuplaSession(private val version: Int, private val clock: () -> Long = Sys
                 if (has and (P.METER_POWER or P.METER_POWER_KW) != 0) d.getInt(m + 12 + 4 * i) * watt else null,
             )
         }
+        fun energy(flag: Int, from: Int) = if (has and flag != 0) (0..2).sumOf { d.getLong(at + from + 8 * it) * 0.00001 } else null
         val meter = Meter(
             if (phases[0].watts == null) null else phases.sumOf { it.watts ?: 0.0 },
             phases.filter { (it.volts ?: 0.0) != 0.0 || (it.amps ?: 0.0) != 0.0 || (it.watts ?: 0.0) != 0.0 },
+            energy(P.METER_FORWARD, 0), energy(P.METER_REVERSE, 24),
         )
         if (meters.put(id, meter) != meter) changes++
     }

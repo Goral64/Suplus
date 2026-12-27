@@ -61,6 +61,8 @@ object P {
     const val METER_POWER = 0x8
     const val METER_CURRENT_OVER_65A = 0x1000
     const val METER_POWER_KW = 0x100000
+    const val METER_FORWARD = 0x100                          // energia pobrana i oddana, suma z faz
+    const val METER_REVERSE = 0x200
     const val STATE_BATTERY_LEVEL = 0x4
     const val STATE_BATTERY_POWERED = 0x8
     const val STATE_BATTERY_STATE = 0x20000

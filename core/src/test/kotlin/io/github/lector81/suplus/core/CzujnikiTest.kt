@@ -143,6 +143,7 @@ class CzujnikiTest {
     fun licznikWody() {
         channel(7, 330, 1, 123_456)
         assertEquals("123,456 m³", one.state)
+        assertEquals(Section.MEDIA to Section.SENSOR, sectionOf(one, false) to sectionOf(one, true))
         channel(7, 315, 1, 5_000)
         assertEquals("5,000 kWh", one.state)
         get(P.EXTENDED_VALUE_PACK, data(12 + 9 + 40 + 9 + 3) {
@@ -160,6 +161,7 @@ class CzujnikiTest {
         putInt(1); putInt(0); putInt(215)
         putInt(7); put(14); putInt(206)
         putInt(21 + 132, has); putInt(21 + 140, count)
+        for (i in 0..2) { putLong(21 + 8 * i, 100_000L * (i + 1)); putLong(21 + 24 + 8 * i, 1_000L) }
         for (i in 0..2) {
             putShort(21 + 146 + 2 * i, volts[i].toShort()); putShort(21 + 152 + 2 * i, amps[i].toShort()); putInt(21 + 158 + 4 * i, watts[i])
         }
@@ -176,6 +178,9 @@ class CzujnikiTest {
         assertEquals("37 W", powerText(m.power!!))
         assertEquals(listOf("243 V · 0,29 A"), m.phases.map { phaseText(it, false) })
         assertEquals("123,45 kWh", one.state)
+        assertEquals(null to null, m.taken to m.given)
+        meter(0x30E, listOf(24_310, 0, 0), listOf(290, 0, 0), listOf(-3_712_000, 0, 0))
+        assertEquals("6,00 / 0,03", fmt("%.2f", one.meter!!.taken!!) + " / " + fmt("%.2f", one.meter!!.given!!))
         assertEquals(Section.METER, sectionOf(one, false))
         assertEquals(Section.SENSOR, sectionOf(one, true))
         meter(0xE, listOf(23_000, 23_100, 23_200), listOf(1000, 2000, 60_000), listOf(23_000_000, -46_200_000, 1_392_000_000))

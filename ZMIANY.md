@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.5.4
+- **Energia oddana:** licznik dwukierunkowy, np. przy fotowoltaice, pokazuje osobno energię pobraną i oddaną.
+- **Woda, gaz i ciepło** mają własne pole z dużymi kafelkami w zakładce Czujniki.
+- **Rolety:** nowa opcja „Okno tylko w zakładce Rolety”, a na ekranie głównym zostaje pasek (Panel → Ekran i dźwięk → Rolety).
+
 ## 0.5.3
 - **Osobne czyszczenie powiadomień:** „Wyczyść listę” pod dzwonkiem sprząta tylko tę listę, a pełna historia zostaje w Panel → Powiadomienia.
 - **Ukrywanie kanałów offline:** od razu, po 1, 7 albo 30 dniach lub przyciskiem (Panel → Ekran i dźwięk → Kanały offline). Po powrocie połączenia kanał sam wraca.
