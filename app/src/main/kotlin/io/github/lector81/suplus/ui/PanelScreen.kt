@@ -74,6 +74,7 @@ import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.core.channelsFor
 import io.github.lector81.suplus.core.channelsIn
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.ordered
 import io.github.lector81.suplus.core.roomsOf
 import io.github.lector81.suplus.core.visibleTabs
 import kotlinx.coroutines.delay
@@ -171,8 +172,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                             if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage) { question = it }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
-                                val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden) {
-                                    if (tab == Tab.ROOM) channelsIn(room, ui.channels, ui.settings.hidden) else channelsFor(tab, ui.channels, ui.settings.favourites, ui.settings.hidden)
+                                val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden, ui.settings.order) {
+                                    val all = ordered(ui.channels, ui.settings.order)
+                                    if (tab == Tab.ROOM) channelsIn(room, all, ui.settings.hidden) else channelsFor(tab, all, ui.settings.favourites, ui.settings.hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                                     if (list.isEmpty()) Txt(

@@ -44,6 +44,31 @@ fun channelsFor(tab: Tab, all: List<ChannelView>, favourites: List<Int>, hidden:
     return control + shown.filter { it.kind == Kind.READONLY }.take(maxOf(0, 32 - control.size))
 }
 
+/** Kolejnosc ustawiona w panelu. Kanaly spoza listy (np. nowe) zostaja na koncu w kolejnosci z serwera. */
+fun ordered(all: List<ChannelView>, order: List<Int>): List<ChannelView> {
+    if (order.isEmpty()) return all
+    val at = order.withIndex().associate { (i, id) -> id to i }
+    return all.sortedBy { at[it.id] ?: Int.MAX_VALUE }        // sortowanie jest stabilne
+}
+
+/** Grupa, w ktorej kanal stoi na ekranie: lokalizacja (0 = zakladki wedlug rodzaju) i sekcja. */
+fun groupOf(v: ChannelView, byLocation: Boolean): Pair<Int, Section> =
+    if (byLocation) (v.room?.id ?: 0) to sectionOf(v, true) else 0 to sectionOf(v, false)
+
+/** Nowa kolejnosc po zamianie kanalu z sasiadem z tej samej grupy: by = -1 wyzej, 1 nizej. */
+fun moved(all: List<ChannelView>, order: List<Int>, id: Int, by: Int, byLocation: Boolean): List<Int> {
+    val list = ordered(all, order)
+    val from = list.indexOfFirst { it.id == id }
+    if (from < 0) return order
+    val group = groupOf(list[from], byLocation)
+    var to = from + by
+    while (to in list.indices && (list[to].func == 0 || list[to].child || groupOf(list[to], byLocation) != group)) to += by
+    if (to !in list.indices) return order
+    val ids = list.map { it.id }.toMutableList()
+    ids[from] = ids[to].also { ids[to] = id }
+    return ids + (order - ids.toSet())                       // chwilowo niewidoczne kanaly nie traca wpisu
+}
+
 /** Lokalizacje z widocznymi kanalami, w kolejnosci z serwera. */
 fun roomsOf(all: List<ChannelView>, hidden: Set<Int>): List<Room> =
     all.filter { it.func != 0 && !it.child && it.id !in hidden }.mapNotNull { it.room }.distinctBy { it.id }

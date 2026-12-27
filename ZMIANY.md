@@ -6,6 +6,7 @@
 - **Termostaty:** duża jest temperatura w pokoju, a obok zadana z przyciskami − i +. Dotknięcie „Program” lub „Ręcznie” otwiera wybór trybu:
   program tygodniowy, ręcznie albo wyłączony. Wcześniej po zmianie temperatury nie dało się wrócić do programu.
 - **Grupowanie według lokalizacji:** zakładki mogą być lokalizacjami z SUPLA Cloud, np. Salon i Kuchnia, zamiast rodzajów urządzeń.
+- **Kolejność kanałów w zakładkach** ustawisz strzałkami w Panel → Kanały. Bez zmian zostaje kolejność z SUPLA.
 - **Licznik energii** pokazuje moc, napięcie i prąd, a przy trzech fazach każdą fazę osobno.
 - **Światła:** okno z jasnością, barwą bieli i kolorem (przycisk na kafelku albo przytrzymanie).
 - **Pilot i klawiatura:** biała obwódka pokazuje wybrany element. Rolety i suwaki: OK, strzałki, OK. Wstecz zamyka okna i wraca na ekran główny.

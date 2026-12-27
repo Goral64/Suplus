@@ -4,6 +4,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -383,6 +387,25 @@ class EkranyTest {
         rule.onNodeWithContentDescription("stop: Kuchnia").performClick()
         rule.onNodeWithText("Ogród").performClick()
         assertEquals(listOf("A 6 0", "STOP 6 0", "HOLD 15 0"), sent)
+    }
+
+    /** Yepestis: kolejnosc kanalow w zakladkach. */
+    @Test
+    fun kolejnoscKanalow() {
+        var ui by mutableStateOf(set { copy(favourites = emptyList()) })
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.CHANNELS) }
+        rule.onNodeWithText("Przywróć kolejność z SUPLA").assertDoesNotExist()
+        rule.onAllNodesWithContentDescription("niżej w zakładce").onFirst().performClick()   // Brama wjazdowa pod Furtke
+        rule.onNodeWithText("Przywróć kolejność z SUPLA").assertIsDisplayed()
+        shot("panel-kolejnosc")
+        rule.onNodeWithText("Bramy").performClick()
+        val gate = rule.onNodeWithText("Brama wjazdowa").fetchSemanticsNode().positionInRoot
+        val door = rule.onNodeWithText("Furtka").fetchSemanticsNode().positionInRoot
+        assertEquals(true, door.y < gate.y || door.x < gate.x)
+        ui = ui.copy(settings = ui.settings.copy(order = emptyList()))
+        rule.waitForIdle()
+        assertEquals(true, rule.onNodeWithText("Brama wjazdowa").fetchSemanticsNode().positionInRoot.x < rule.onNodeWithText("Furtka").fetchSemanticsNode().positionInRoot.x)
     }
 
     @Test

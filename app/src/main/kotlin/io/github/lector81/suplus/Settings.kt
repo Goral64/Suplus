@@ -17,6 +17,7 @@ data class Settings(
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
+    val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
     val inverted: Set<Int> = emptySet(),
     val outdoor: Int = 0,
@@ -75,6 +76,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("email", s.email)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
+            putString("order", s.order.joinToString(","))
             putString("hid", s.hidden.joinToString(","))
             putString("inv", s.inverted.joinToString(","))
             putInt("outd", s.outdoor)
@@ -143,6 +145,7 @@ class SettingsStore(context: Context) : PinStore {
             email = prefs.getString("email", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
+            order = ids("order"),
             hidden = ids("hid").toSet(),
             inverted = ids("inv").toSet(),
             outdoor = prefs.getInt("outd", 0),
