@@ -20,6 +20,11 @@ import io.github.lector81.suplus.core.Notice
 import io.github.lector81.suplus.core.NoticeRules
 import io.github.lector81.suplus.core.Notices
 import io.github.lector81.suplus.core.Op
+import io.github.lector81.suplus.core.Signals
+import io.github.lector81.suplus.core.answerTo
+import io.github.lector81.suplus.core.readAloud
+import io.github.lector81.suplus.core.spoken
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.concurrent.Executors
 import io.github.lector81.suplus.core.Scene
@@ -121,16 +126,18 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         if (new.isEmpty()) return
         keep((new.reversed() + noticeState.value).take(Notices.KEEP))
         store.noticeMemory = notices.save()
-        if (quiet) return
         val s = settings.value
+        val t = LocalTime.now()
+        val night = s.warnQuiet && inQuiet(t.hour * 60 + t.minute, s.warnFrom, s.warnTo)
+        if (quiet) return readOut(new, night, if (night) 0 else Signals.millis(s.warnSound) + 200)
         val top = new.lastOrNull { it.alarm } ?: new.last()
         if (s.noticePopup) {
             popupState.value = popupState.value.first + 1 to top
             wake.value++
         }
-        val t = LocalTime.now()
-        val night = s.warnQuiet && inQuiet(t.hour * 60 + t.minute, s.warnFrom, s.warnTo)
-        if (s.soundOn && s.noticeSound >= 0 && (!night || top.alarm)) sound.play(s.noticeSound, s.volume)
+        val loud = s.soundOn && s.noticeSound >= 0 && (!night || top.alarm)
+        if (loud) sound.play(s.noticeSound, s.volume)
+        readOut(new, night, if (loud) Signals.millis(s.noticeSound) + 200 else 0)
     }
 
     fun readNotices() = store.update { it.copy(noticesSeen = System.currentTimeMillis()) }
@@ -161,6 +168,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         onHeard = { wake.value++; listen() },
         onError = { store.update { s -> s.copy(wakeWord = false) }; say(it) },
     )
+    /** Glos panelu. Gdy mowi, nie slucha hasla, zeby sam siebie nie wywolal. */
+    val speech = Speech(app, scope) { updateWakeWord() }
     private var front = false
     val listeningForWakeWord get() = wakeWord.running
 
@@ -175,16 +184,18 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private fun updateWakeWord() {
         val s = settings.value
         val allowed = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (front && s.voice && s.wakeWord && allowed && voiceStateFlow.value == VoiceState.Off) wakeWord.start() else wakeWord.stop()
+        if (front && s.voice && s.wakeWord && allowed && voiceStateFlow.value == VoiceState.Off && !speech.speaking) wakeWord.start() else wakeWord.stop()
     }
 
     fun listen() {
+        speech.stop()
         wakeWord.stop()
         voiceStateFlow.value = VoiceState.Listening()
         voice.start()
     }
 
     fun closeVoice() {
+        if (voiceStateFlow.value != VoiceState.Off) speech.stop()
         voice.stop()
         voiceStateFlow.value = VoiceState.Off
     }
@@ -192,7 +203,35 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     fun runVoice(commands: List<VoiceCommand>) {
         closeVoice()
         commands.forEach { send(it.op, it.id, it.param) }
+        if (link.value.link == Link.OK) answer(answerTo(commands, channels.value))
     }
+
+    private fun answer(text: String) {
+        if (settings.value.voiceAnswer) speak(text, now = true)
+    }
+
+    private fun speak(text: String, now: Boolean) {
+        if (text.isBlank()) return
+        wakeWord.stop()
+        speech.say(text, settings.value.volume, now)
+        updateWakeWord()
+    }
+
+    /** Czyta nowe powiadomienia po ich dzwieku, ale nie wtedy, gdy panel wlasnie slucha polecenia. */
+    private fun readOut(new: List<Notice>, night: Boolean, afterMs: Long) {
+        val s = settings.value
+        if (s.noticeRead == 0 || !s.soundOn) return
+        val text = readAloud(new, alarmsOnly = night || s.noticeRead == 1)
+        val alarm = new.any { it.alarm }
+        if (text.isEmpty() || !alarm && speech.queued >= 3) return          // seria zdarzen: reszta zostaje w historii
+        scope.launch {
+            delay(afterMs)
+            voiceState.first { it !is VoiceState.Listening }
+            speak(text, now = alarm)
+        }
+    }
+
+    fun testSpeech() = speak("Tak będę czytać powiadomienia i odpowiadać na polecenia.", now = true)
 
     /** Pierwszy zrozumialy wariant. Z dalszych wariantow, mniej pewnych, nic nie wykonuje sie bez potwierdzenia. */
     private fun heard(texts: List<String>) {
@@ -203,7 +242,15 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         val best = replies.indexOfFirst { it.second !is VoiceReply.Unknown }.coerceAtLeast(0)
         val (text, reply) = replies[best]
         if (reply is VoiceReply.Run && best == 0) return runVoice(reply.commands)
-        voiceStateFlow.value = VoiceState.Reply(text, if (reply is VoiceReply.Run) VoiceReply.Confirm("Wykonać: „$text”?", reply.commands) else reply)
+        val shown = if (reply is VoiceReply.Run) VoiceReply.Confirm("Wykonać: „$text”?", reply.commands) else reply
+        voiceStateFlow.value = VoiceState.Reply(text, shown)
+        answer(spoken(when (shown) {
+            is VoiceReply.Confirm -> shown.question
+            is VoiceReply.Choose -> "Co masz na myśli?"
+            is VoiceReply.Answer -> shown.text
+            is VoiceReply.Unknown -> shown.text
+            is VoiceReply.Run -> ""
+        }))
     }
 
     private val client = SuplaClient(
@@ -227,11 +274,13 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = client.retryNow()
         })
+        scope.launch { settings.map { it.voiceAnswer || it.noticeRead > 0 }.distinctUntilChanged().collect { if (it) speech.prepare() } }
         scope.launch { combine(settings.map { it.voice && it.wakeWord }.distinctUntilChanged(), voiceState.map { it == VoiceState.Off }.distinctUntilChanged()) { _, _ -> }.collect { updateWakeWord() } }
     }
 
     // ---- ekran widoczny / niewidoczny ----
     fun show() {
+        if (settings.value.voiceAnswer || settings.value.noticeRead > 0) speech.prepare()
         stopping?.cancel()
         stopping = null
         client.start()
@@ -268,6 +317,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             ticker?.cancel()
             ticker = null
             sound.stop()
+            speech.shutdown()
             client.stop()
         }
     }

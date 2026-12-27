@@ -62,6 +62,7 @@ import io.github.lector81.suplus.R
 import io.github.lector81.suplus.Settings
 import io.github.lector81.suplus.CitySearch
 import io.github.lector81.suplus.Weather
+import io.github.lector81.suplus.SpeechStatus
 import io.github.lector81.suplus.UpdateState
 import io.github.lector81.suplus.VoiceState
 import io.github.lector81.suplus.Warning
@@ -109,6 +110,7 @@ data class UiState(
     val groups: List<Group> = emptyList(),
     val notices: List<Notice> = emptyList(),                 // historia, najnowsze pierwsze
     val popup: Pair<Int, Notice?> = 0 to null,               // nowe powiadomienie do pokazania na ekranie
+    val speech: SpeechStatus = SpeechStatus.NONE,
     val asleep: Boolean = false,                             // ekran przygaszony: pora na wygaszacz
     val away: Map<Int, Away> = emptyMap(),                   // od kiedy kanaly sa offline
 ) {
@@ -134,6 +136,8 @@ interface Actions {
     fun installUpdate()
     fun allowAutostart()
     fun findCity(name: String)
+    fun testSpeech()
+    fun speechSettings()
     fun readNotices()
     fun clearNotices()
     fun testNotice(kind: Int)

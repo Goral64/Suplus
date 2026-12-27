@@ -4,10 +4,12 @@ import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
 import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.DEFAULT_NOTICES
 import io.github.lector81.suplus.core.Limit
+import io.github.lector81.suplus.core.NoticeType
 import io.github.lector81.suplus.core.PinStore
 import io.github.lector81.suplus.core.canNotify
-import io.github.lector81.suplus.core.notifiesByDefault
+import io.github.lector81.suplus.core.noticeType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.SecureRandom
@@ -41,7 +43,10 @@ data class Settings(
     val warnFrom: Int = 22 * 60,
     val warnTo: Int = 6 * 60,
     // powiadomienia
-    val notifyFlip: Set<Int> = emptySet(),                   // kanaly z odwrotnym ustawieniem niz domyslne (notifiesByDefault)
+    val notifyTypes: Set<NoticeType> = DEFAULT_NOTICES,      // rodzaje kanalow, ktore powiadamiaja
+    val notifyFlip: Set<Int> = emptySet(),                   // kanaly z odwrotnym ustawieniem niz ich rodzaj
+    val noticeRead: Int = 0,                                 // czytanie na glos: 0 = nie, 1 = tylko alarmy, 2 = wszystkie
+    val voiceAnswer: Boolean = false,                        // odpowiedz glosem po poleceniu
     val limits: Map<Int, Limit> = emptyMap(),
     val noticePopup: Boolean = true,
     val noticeSound: Int = 3,                                // numer z Signals.NOTICE, -1 = bez dzwieku
@@ -75,7 +80,13 @@ data class Settings(
 ) {
     /** Kanaly, ktorych nie wolno ukryc, gdy sa offline: z ostrzezeniem albo powiadomieniem, w tym zalanie i zawory. */
     fun watched(channels: List<ChannelView>): Set<Int> = warn + limits.keys + channels.filter { canNotify(it.func) && notifies(it.id, it.func) }.map { it.id }
-    fun notifies(id: Int, func: Int): Boolean = notifiesByDefault(func) != (id in notifyFlip)
+    fun notifies(id: Int, func: Int): Boolean = (noticeType(func) in notifyTypes) != (id in notifyFlip)
+
+    /** Wlacza albo wylacza caly rodzaj; wyjatki ustawione dla pojedynczych kanalow tego rodzaju znikaja. */
+    fun withType(t: NoticeType, on: Boolean, channels: List<ChannelView>): Settings = copy(
+        notifyTypes = if (on) notifyTypes + t else notifyTypes - t,
+        notifyFlip = notifyFlip - channels.filter { noticeType(it.func) == t }.map { it.id }.toSet(),
+    )
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
 
@@ -119,6 +130,9 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("wq", s.warnQuiet)
             putInt("wqf", s.warnFrom)
             putInt("wqt", s.warnTo)
+            putString("ntyp", s.notifyTypes.joinToString(",") { it.name })
+            putInt("nread", s.noticeRead)
+            putBoolean("vans", s.voiceAnswer)
             putString("nflip", s.notifyFlip.joinToString(","))
             putString("nlim", s.limits.entries.joinToString(";") { (id, l) -> "$id:${l.low ?: ""}:${l.high ?: ""}" })
             putBoolean("npop", s.noticePopup)
@@ -215,6 +229,9 @@ class SettingsStore(context: Context) : PinStore {
             warnQuiet = prefs.getBoolean("wq", d.warnQuiet),
             warnFrom = prefs.getInt("wqf", d.warnFrom),
             warnTo = prefs.getInt("wqt", d.warnTo),
+            notifyTypes = prefs.getString("ntyp", null)?.split(',')?.mapNotNull { n -> NoticeType.entries.firstOrNull { it.name == n } }?.toSet() ?: d.notifyTypes,
+            noticeRead = prefs.getInt("nread", d.noticeRead).coerceIn(0, 2),
+            voiceAnswer = prefs.getBoolean("vans", d.voiceAnswer),
             notifyFlip = ids("nflip").toSet(),
             limits = (prefs.getString("nlim", "") ?: "").split(';').mapNotNull { row ->
                 val p = row.split(':')

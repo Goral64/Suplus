@@ -20,7 +20,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
   włączniki i zawory (po zalaniu panel ostrzega i pyta przed otwarciem zaworu).
 - **Sceny i grupy** z SUPLA Cloud, w osobnych zakładkach.
 - **Dotyk, pilot i klawiatura:** na telewizorze z Androidem wybrany element ma białą obwódkę.
-- **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
+- **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie. Panel może odpowiadać głosem i czytać powiadomienia, jeśli tablet ma polski głos.
 - **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
 - **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
 - **Bateria** czujników, które podają SUPLI jej poziom.

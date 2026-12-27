@@ -8,6 +8,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
     <!-- start po wlaczeniu tabletu (opcja) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

@@ -15,14 +15,19 @@ object Signals {
     private val BEEPS = List(4) { listOf(1400 to 120, 0 to 90, 1400 to 120, 0 to 90, 1400 to 120, 0 to 540) }.flatten()
     private val SIREN = listOf(550 to 5000)
 
+    /** Czas trwania sygnalu. */
+    fun millis(kind: Int): Long = segments(kind).sumOf { it.second }.toLong()
+
+    private fun segments(kind: Int): List<Pair<Int, Int>> = when (kind) {
+        0 -> GONG
+        2 -> SIREN
+        3 -> listOf(988 to 180, 1319 to 700)
+        4 -> listOf(1568 to 90, 0 to 50, 2093 to 260)
+        else -> BEEPS
+    }
+
     fun render(kind: Int): ShortArray {
-        val segments = when (kind) {
-            0 -> GONG
-            2 -> SIREN
-            3 -> listOf(988 to 180, 1319 to 700)
-            4 -> listOf(1568 to 90, 0 to 50, 2093 to 260)
-            else -> BEEPS
-        }
+        val segments = segments(kind)
         val out = ShortArray(segments.sumOf { it.second } * RATE / 1000)
         var at = 0
         for ((hz, ms) in segments) {

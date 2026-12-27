@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lector81.suplus.CitySearch
+import io.github.lector81.suplus.SpeechStatus
 import io.github.lector81.suplus.UpdateState
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Kind
@@ -55,6 +56,8 @@ import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.Signals
 import io.github.lector81.suplus.core.SuplaClient
 import io.github.lector81.suplus.core.Limit
+import io.github.lector81.suplus.core.NoticeType
+import io.github.lector81.suplus.core.noticeType
 import io.github.lector81.suplus.core.awayText
 import io.github.lector81.suplus.core.canInvert
 import io.github.lector81.suplus.core.canNotify
@@ -325,6 +328,10 @@ private fun VoicePage(ui: UiState, actions: Actions) {
             T.s16, C.Mut,
         )
     }
+    Card("ODPOWIEDZI") {
+        Switch("Odpowiadaj głosem", s.voiceAnswer, "Panel mówi, co robi, np. „Włączam: lampa w salonie”, i czyta odpowiedzi na pytania.") { v -> actions.change { it.copy(voiceAnswer = v) } }
+        if (s.voiceAnswer) SpeechLine(ui, actions)
+    }
     Card("CO MOŻNA POWIEDZIEĆ") {
         for (x in listOf(
             "Światła i gniazdka: „zapal światło w salonie”, „wyłącz ekspres”, „zgaś wszystkie światła”",
@@ -422,6 +429,31 @@ private fun Field(label: String, value: String, type: KeyboardType, done: (() ->
 
 // ---------------- Powiadomienia ----------------
 /** Ustawienia powiadomien i cala historia, podzielona na dni. */
+/** Proba glosu albo podpowiedz, gdy tablet nie ma polskiego. */
+@Composable
+private fun SpeechLine(ui: UiState, actions: Actions) = if (ui.speech == SpeechStatus.MISSING) Line("Brak polskiego głosu", "Zainstaluj polski głos w ustawieniach Androida, np. w usłudze mowy Google, i wypróbuj jeszcze raz.") {
+    Btn(actions::speechSettings, Modifier.height(48.dp), "Ustawienia mowy", style = T.s16)
+    Btn(actions::testSpeech, Modifier.height(48.dp), "Wypróbuj głos", style = T.s16)
+} else Line("Głos tabletu", "Głośność ustawisz w Ekran i dźwięk. Gdy panel mówi, nie słucha „OK Supla”.") {
+    Btn(actions::testSpeech, Modifier.height(48.dp), "Wypróbuj głos", style = T.s16)
+}
+
+/** Rodzaje kanalow, ktore powiadamiaja. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NoticeTypes(ui: UiState, actions: Actions) {
+    val s = ui.settings
+    val types = remember(ui.channels) { ui.channels.filter { it.func != 0 && (!it.child || it.func == 1000) }.groupBy { noticeType(it.func) } }
+    Txt("Powiadamiaj o zmianach", T.s20)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (t in NoticeType.entries) types[t]?.let { list ->
+            val n = list.count { s.notifies(it.id, it.func) }
+            Option(if (n == 0 || n == list.size) t.title else "${t.title} · $n z ${list.size}", n > 0) { actions.change { it.withType(t, n < list.size, ui.channels) } }
+        }
+    }
+    Txt("Jedno dotknięcie włącza albo wyłącza cały rodzaj. Pojedyncze kanały zmienisz przyciskiem „Powiadamiaj” na stronie Kanały, tam też ustawisz progi temperatury i mocy.", T.s16, C.Mut)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
@@ -429,32 +461,45 @@ private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
     val days = remember(ui.notices) { byDay(ui.notices) }
     val seen = remember { s.noticesSeen }
     LaunchedEffect(ui.notices.size) { if (unread(ui) > 0) actions.readNotices() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
+    var setup by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Option("Historia", !setup) { setup = false }
+        Option("Ustawienia powiadomień", setup) { setup = true }
+    }
+    LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (setup) item {
             Card("USTAWIENIA") {
+                NoticeTypes(ui, actions)
                 Choice("Nowe powiadomienie", if (s.noticePopup) "Okienko na ekranie i czerwony dzwonek. Ekran się rozjaśnia." else "Tylko czerwony dzwonek, do ręcznego odczytania.", "Tylko dzwonek", "Okienko na ekranie", s.noticePopup) { v -> actions.change { it.copy(noticePopup = v) } }
                 Txt("Dźwięk", T.s20)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for ((name, kind) in Signals.NOTICE) Option(name, s.noticeSound == kind) { actions.change { it.copy(noticeSound = kind) }; actions.testNotice(kind) }
                 }
+                Txt("Czytaj powiadomienia na głos", T.s20)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((i, name) in listOf("Nie czytaj", "Tylko alarmy", "Wszystkie").withIndex()) Option(name, s.noticeRead == i) { actions.change { it.copy(noticeRead = i) } }
+                }
+                if (s.noticeRead > 0) SpeechLine(ui, actions)
                 if (!s.soundOn) Txt("Sygnały dźwiękowe są wyłączone w Ekran i dźwięk.", T.s16, C.Orange)
-                else if (s.warnQuiet) Txt("W ciszy nocnej (Ostrzeżenia) dźwięk mają tylko zalanie i awarie zaworów.", T.s16, C.Mut)
+                else if (s.warnQuiet) Txt("W ciszy nocnej (Ostrzeżenia) dźwięk i głos mają tylko zalanie i awarie zaworów.", T.s16, C.Mut)
                 Switch("Słaba bateria", s.noticeBattery, "Dla wszystkich urządzeń, które podają jej poziom.") { v -> actions.change { it.copy(noticeBattery = v) } }
                 Switch("Urządzenie offline", s.noticeOffline, "Po 10 minutach, dla kanałów z włączonym „Powiadamiaj”.") { v -> actions.change { it.copy(noticeOffline = v) } }
-                Txt("Kanały wybierzesz na stronie Kanały (przycisk „Powiadamiaj”). Zalanie i zawory są włączone od razu. Powiadomienia tworzy Suplus i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
+                Txt("Powiadomienia tworzy Suplus i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
             }
         }
-        item {
+        if (!setup) item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(if (ui.notices.isEmpty()) "HISTORIA" else "HISTORIA · ${ui.notices.size}", T.s16, C.Mut, Modifier.weight(1f), lines = 1)
                 if (ui.notices.isNotEmpty()) Btn({ ask(Question("Wyczyścić historię?", "Usunięte zostaną wszystkie powiadomienia z tego tabletu, także z listy pod dzwonkiem.", "Wyczyść") { actions.clearNotices() }) }, Modifier.height(44.dp), "Wyczyść historię", style = T.s16)
             }
         }
-        if (days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
-        for ((day, list) in days) {
+        if (!setup && days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
+        if (!setup) for ((day, list) in days) {
             item { Txt(dayTitle(day, ui.now.toLocalDate()), T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1) }
             items(list) { NoticeRow(it, ui.now, it.at > seen, days = false) }
         }
+    }
     }
 }
 

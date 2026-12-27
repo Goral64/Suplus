@@ -26,8 +26,6 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.performScrollToIndex
 import io.github.lector81.suplus.core.Notice
 import io.github.lector81.suplus.core.Limit
 import androidx.compose.ui.test.assertCountEquals
@@ -157,6 +155,8 @@ class EkranyTest {
         override fun clearNotices() { sent += "wyczysc" }
         override fun testNotice(kind: Int) { sent += "dzwiek $kind" }
         override fun hideOffline(ids: Set<Int>) { sent += "offline ${ids.sorted()}" }
+        override fun testSpeech() { sent += "mow" }
+        override fun speechSettings() { sent += "ustawienia mowy" }
         override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
@@ -641,7 +641,9 @@ class EkranyTest {
         rule.onNodeWithText("Wykryto zalanie.").assertIsDisplayed()
         rule.onNodeWithContentDescription("Powiadomienia").assertExists()
         rule.onNodeWithText("Cała historia i ustawienia").performClick()
-        rule.onNodeWithText("Tylko dzwonek").assertIsDisplayed()
+        rule.onNodeWithText("DZISIAJ").assertIsDisplayed()
+        rule.onNodeWithText("Ustawienia powiadomień").performClick()
+        rule.onNodeWithText("Tylko dzwonek").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -695,6 +697,44 @@ class EkranyTest {
         assertEquals(false, ui.settings.shutterWindow)
     }
 
+    // ---- 0.5.5 ----
+    @Test
+    fun rodzajePowiadomien() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.NOTICES) }
+        assertEquals(true, ui.settings.notifies(10, 1000) && ui.settings.notifies(18, 500) && !ui.settings.notifies(14, 140))
+        rule.onNodeWithText("Ustawienia powiadomień").performClick()
+        rule.onNodeWithText("Światła").performClick()
+        assertEquals(true, ui.settings.notifies(14, 140) && ui.settings.notifies(15, 140) && !ui.settings.notifies(19, 130))
+        ui = ui.copy(settings = ui.settings.copy(notifyFlip = setOf(14)))         // jedna lampa wylaczona osobno
+        rule.onNodeWithText("Światła · ", substring = true).performClick()        // znow caly rodzaj
+        assertEquals(emptySet<Int>(), ui.settings.notifyFlip)
+        rule.onNodeWithText("Bramy i drzwi").performClick()
+        rule.onNodeWithText("Wszystkie").performScrollTo().performClick()
+        assertEquals(2, ui.settings.noticeRead)
+        shot("panel-powiadomienia-rodzaje")
+        rule.onNodeWithText("Wypróbuj głos").performScrollTo().performClick()
+        assertEquals("mow", sent.last())
+        rule.onNodeWithText("Światła").performScrollTo().performClick()
+        assertEquals(false, ui.settings.notifies(14, 140))
+    }
+
+    @Test
+    fun odpowiedziGlosem() {
+        show(set { copy(voiceAnswer = true) }.copy(speech = SpeechStatus.READY), Tab.PANEL, Page.VOICE)
+        rule.onNodeWithText("Wypróbuj głos").assertIsDisplayed()
+        shot("panel-glos-odpowiedzi")
+    }
+
+    @Test
+    fun brakPolskiegoGlosu() {
+        show(set { copy(voiceAnswer = true) }.copy(speech = SpeechStatus.MISSING), Tab.PANEL, Page.VOICE)
+        rule.onNodeWithText("Brak polskiego głosu").assertIsDisplayed()
+        rule.onNodeWithText("Ustawienia mowy").performClick()
+        assertEquals("ustawienia mowy", sent.last())
+    }
+
     @Test
     fun okienkoPowiadomienia() {
         var ui by mutableStateOf(bell(ago(100)))
@@ -710,13 +750,13 @@ class EkranyTest {
     @Test
     fun historiaPowiadomien() {
         show(bell(ago(100)), Tab.PANEL, Page.NOTICES)
-        shot("panel-powiadomienia")
-        rule.onNodeWithText("Kropla").performClick()
-        assertEquals("dzwiek 4", sent.last())
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
         shot("panel-historia")
         rule.onNodeWithText("WCZORAJ").assertExists()
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        rule.onNodeWithText("Ustawienia powiadomień").performClick()
+        shot("panel-powiadomienia")
+        rule.onNodeWithText("Kropla").performScrollTo().performClick()
+        assertEquals("dzwiek 4", sent.last())
+        rule.onNodeWithText("Historia").performClick()
         rule.onNodeWithText("Wyczyść historię").performClick()
         assertEquals("dzwiek 4", sent.last { it != "przeczytane" })
         rule.onNodeWithText("Wyczyść").performClick()
