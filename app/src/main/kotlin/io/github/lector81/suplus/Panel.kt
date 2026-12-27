@@ -15,7 +15,12 @@ import io.github.lector81.suplus.core.Identity
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Group
+import io.github.lector81.suplus.core.Notice
+import io.github.lector81.suplus.core.NoticeRules
+import io.github.lector81.suplus.core.Notices
 import io.github.lector81.suplus.core.Op
+import java.io.File
+import java.util.concurrent.Executors
 import io.github.lector81.suplus.core.Scene
 import io.github.lector81.suplus.core.OpenWarn
 import io.github.lector81.suplus.core.SuplaChannel
@@ -86,6 +91,45 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val scenes: StateFlow<List<Scene>> get() = sceneState
     private val groupState = MutableStateFlow<List<Group>>(emptyList())
     val groups: StateFlow<List<Group>> get() = groupState
+    // ---- powiadomienia ----
+    private val historyFile = File(app.filesDir, "powiadomienia.txt")
+    private val notices = Notices(store.noticeMemory)
+    private val noticeState = MutableStateFlow(runCatching { Notices.read(historyFile.readText()) }.getOrDefault(emptyList()))
+    /** Historia, najnowsze pierwsze. */
+    val history: StateFlow<List<Notice>> get() = noticeState
+    private val popupState = MutableStateFlow<Pair<Int, Notice?>>(0 to null)
+    val popup: StateFlow<Pair<Int, Notice?>> get() = popupState
+    private val writer = Executors.newSingleThreadExecutor()
+    private var longOpen = emptySet<Int>()
+
+    private fun rules() = settings.value.let { s -> NoticeRules({ c -> s.notifies(c.id, c.func) }, s.noticeBattery, s.noticeOffline, s.limits) }
+
+    private fun keep(list: List<Notice>) {
+        noticeState.value = list
+        writer.execute { runCatching { historyFile.writeText(Notices.write(list)) } }
+    }
+
+    /** quiet = tylko dzwonek, bo o tym zdarzeniu panel mowi juz w inny sposob. */
+    private fun announce(new: List<Notice>, quiet: Boolean = false) {
+        if (new.isEmpty()) return
+        keep((new.reversed() + noticeState.value).take(Notices.KEEP))
+        store.noticeMemory = notices.save()
+        if (quiet) return
+        val s = settings.value
+        val top = new.lastOrNull { it.alarm } ?: new.last()
+        if (s.noticePopup) {
+            popupState.value = popupState.value.first + 1 to top
+            wake.value++
+        }
+        val t = LocalTime.now()
+        val night = s.warnQuiet && inQuiet(t.hour * 60 + t.minute, s.warnFrom, s.warnTo)
+        if (s.soundOn && s.noticeSound >= 0 && (!night || top.alarm)) sound.play(s.noticeSound, s.volume)
+    }
+
+    fun readNotices() = store.update { it.copy(noticesSeen = System.currentTimeMillis()) }
+    fun clearNotices() = keep(emptyList())
+    fun testNotice(kind: Int) { if (kind >= 0) sound.play(kind, settings.value.volume) else sound.stop() }
+
     val message: StateFlow<Pair<Int, String>> get() = messageState
     private val warningState = MutableStateFlow<List<Warning>>(emptyList())
     val warnings: StateFlow<List<Warning>> get() = warningState
@@ -194,9 +238,11 @@ class Panel(private val app: Application) : SuplaClient.Listener {
                     checked = now
                     if (updater.flow.value !is UpdateState.Available) updater.check(quiet = true)
                 }
-                if (now - saved > 5 * 60_000L) {             // na wypadek naglego braku pradu
+                if (now - saved > 60_000L) {             // na wypadek naglego braku pradu
                     saved = now
                     keepReadings()
+                    announce(notices.tick(rules(), System.currentTimeMillis()))
+                    store.noticeMemory = notices.save()
                 }
                 delay(1000)
             }
@@ -207,6 +253,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     fun hide() {
         closeVoice()
         keepReadings()
+        store.noticeMemory = notices.save()
         stopping?.cancel()
         stopping = scope.launch {
             delay(60_000)
@@ -293,6 +340,9 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         }, now)
         val active = openWarn.active(now, s.warnMin)
         warningState.value = active.mapNotNull { (id, min) -> byId[id]?.let { Warning(it.name, sinceText(min)) } }
+        val open = active.map { it.first }.toSet()
+        announce((open - longOpen).mapNotNull { byId[it] }.map { Notice(System.currentTimeMillis(), it.id, it.func, it.name, "Otwarte dłużej niż ${s.warnMin} min.") }, quiet = true)
+        longOpen = open
         val more = active.size > warned                      // doszedl kolejny kanal: nie czekaj do nastepnej minuty
         if (active.isEmpty() && warned > 0) sound.stop()
         warned = active.size
@@ -318,6 +368,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             known.value = readings.all
         }
         raw.value = channels
+        scope.launch { announce(notices.feed(channels, settings.value.inverted, rules(), System.currentTimeMillis())) }
     }
 
     private fun keepReadings() = synchronized(readings) {
@@ -328,6 +379,9 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private fun forgetChannels() {
         raw.value = emptyList()
         sceneState.value = emptyList()
+        notices.clear()
+        store.noticeMemory = ""
+        keep(emptyList())
         groupState.value = emptyList()
         synchronized(readings) {
             readings.clear()

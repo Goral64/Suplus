@@ -24,6 +24,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
 - **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
 - **Bateria** czujników, które podają SUPLI jej poziom.
+- **Powiadomienia z historią:** zalanie, zawory, słaba bateria, a po włączeniu także ruch, otwarcie, temperatura i moc. Tworzy je panel, gdy jest na ekranie.
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
 - **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
   Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.

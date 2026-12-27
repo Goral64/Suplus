@@ -31,6 +31,11 @@ internal fun Saver(ui: UiState) = Box(Modifier.fillMaxSize().background(Color.Bl
     val weather = ui.settings.saver >= 2
     val size = if (days.isNotEmpty()) 180 else if (weather) 250 else 300
     val m = ui.now.hour * 60 + ui.now.minute
+    val n = unread(ui)
+    if (n > 0) Row(Modifier.align(Alignment.TopEnd).padding(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Bell, null, Modifier.size(34.dp), tint = C.Red)
+        Txt("$n", T.s36, C.Red, lines = 1)
+    }
     Column(Modifier.offset(((m * 3 % 7 - 3) * 8).dp, ((m * 2 % 5 - 2) * 8).dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Txt("%02d:%02d".format(ui.now.hour, ui.now.minute), T.s60.copy(fontSize = size.sp, lineHeight = size.sp), lines = 1)
         Spacer(Modifier.height(12.dp))

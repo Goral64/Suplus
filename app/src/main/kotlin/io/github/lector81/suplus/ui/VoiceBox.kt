@@ -1,7 +1,6 @@
 package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +47,7 @@ fun VoiceBox(state: VoiceState, actions: Actions) = Shade(actions::closeVoice) {
     ) {
         val heard = (state as? VoiceState.Reply)?.heard.orEmpty()
         if (state is VoiceState.Listening) {
-            Box(Modifier.size(96.dp).border(6.dp, C.Acc.copy(alpha = 0.35f), CircleShape).padding(6.dp).background(C.Acc, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.padding(vertical = 10.dp).size(96.dp).pulse(C.Acc, 0.3f).padding(6.dp).background(C.Acc, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Mic, null, Modifier.size(38.dp), tint = C.OnAcc)
             }
             Txt("Słucham...", T.s36)

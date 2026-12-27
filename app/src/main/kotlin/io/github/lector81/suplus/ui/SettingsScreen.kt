@@ -54,7 +54,11 @@ import io.github.lector81.suplus.core.Kind
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.Signals
 import io.github.lector81.suplus.core.SuplaClient
+import io.github.lector81.suplus.core.Limit
 import io.github.lector81.suplus.core.canInvert
+import io.github.lector81.suplus.core.canNotify
+import io.github.lector81.suplus.core.hasLimit
+import io.github.lector81.suplus.core.isMeasure
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.fmt
 import io.github.lector81.suplus.core.funcName
@@ -62,7 +66,7 @@ import io.github.lector81.suplus.core.groupOf
 import io.github.lector81.suplus.core.moved
 import io.github.lector81.suplus.core.ordered
 
-enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), VOICE("Głos"), WARNING("Ostrzeżenia"), ACCOUNT("Konto SUPLA") }
+enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), VOICE("Głos"), WARNING("Ostrzeżenia"), NOTICES("Powiadomienia"), ACCOUNT("Konto SUPLA") }
 
 private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
 
@@ -79,6 +83,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
             )
         }
         if (page == Page.CHANNELS) ChannelsPage(ui, actions)
+        else if (page == Page.NOTICES) NoticesPage(ui, actions, ask)
         else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (page) {
                 Page.STATUS -> StatusPage(ui, actions)
@@ -86,7 +91,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
                 Page.WARNING -> WarningPage(ui, actions)
                 Page.VOICE -> VoicePage(ui, actions)
                 Page.ACCOUNT -> AccountPage(ui, actions, ask)
-                Page.CHANNELS -> Unit
+                Page.CHANNELS, Page.NOTICES -> Unit
             }
         }
     }
@@ -384,6 +389,53 @@ private fun Field(label: String, value: String, type: KeyboardType, done: (() ->
     colors = fieldColors(),
 )
 
+// ---------------- Powiadomienia ----------------
+/** Ustawienia powiadomien i cala historia, podzielona na dni. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
+    val s = ui.settings
+    val days = remember(ui.notices) { byDay(ui.notices) }
+    val seen = remember { s.noticesSeen }
+    LaunchedEffect(ui.notices.size) { if (unread(ui) > 0) actions.readNotices() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card("USTAWIENIA") {
+                Choice("Nowe powiadomienie", if (s.noticePopup) "Okienko na ekranie i czerwony dzwonek. Ekran się rozjaśnia." else "Tylko czerwony dzwonek, do ręcznego odczytania.", "Tylko dzwonek", "Okienko na ekranie", s.noticePopup) { v -> actions.change { it.copy(noticePopup = v) } }
+                Txt("Dźwięk", T.s20)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((name, kind) in Signals.NOTICE) Option(name, s.noticeSound == kind) { actions.change { it.copy(noticeSound = kind) }; actions.testNotice(kind) }
+                }
+                if (!s.soundOn) Txt("Sygnały dźwiękowe są wyłączone w Ekran i dźwięk.", T.s16, C.Orange)
+                else if (s.warnQuiet) Txt("W ciszy nocnej (Ostrzeżenia) dźwięk mają tylko zalanie i awarie zaworów.", T.s16, C.Mut)
+                Switch("Słaba bateria", s.noticeBattery, "Dla wszystkich urządzeń, które podają jej poziom.") { v -> actions.change { it.copy(noticeBattery = v) } }
+                Switch("Urządzenie offline", s.noticeOffline, "Po 10 minutach, dla kanałów z włączonym „Powiadamiaj”.") { v -> actions.change { it.copy(noticeOffline = v) } }
+                Txt("Kanały wybierzesz na stronie Kanały (przycisk „Powiadamiaj”). Zalanie i zawory są włączone od razu. Powiadomienia tworzy Suplus i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(if (ui.notices.isEmpty()) "HISTORIA" else "HISTORIA · ${ui.notices.size}", T.s16, C.Mut, Modifier.weight(1f), lines = 1)
+                if (ui.notices.isNotEmpty()) Btn({ ask(Question("Wyczyścić historię?", "Usunięte zostaną wszystkie powiadomienia z tego tabletu.", "Wyczyść") { actions.clearNotices() }) }, Modifier.height(44.dp), "Wyczyść historię", style = T.s16)
+            }
+        }
+        if (days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
+        for ((day, list) in days) {
+            item { Txt(dayTitle(day, ui.now.toLocalDate()), T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1) }
+            items(list) { NoticeRow(it, ui.now, it.at > seen, days = false) }
+        }
+    }
+}
+
+/** Prog powiadomienia: brak albo wartosc zmieniana przyciskami. */
+@Composable
+private fun LimitLine(title: String, value: Int?, unit: String, step: Int, start: Int, set: (Int?) -> Unit) = Line(title) {
+    if (value != null) Btn({ set(null) }, Modifier.height(48.dp), "Wyłącz", style = T.s16, label = "$title: wyłącz")
+    Btn({ set(if (value == null) start else value - step) }, Modifier.size(48.dp), "−", label = "$title: mniej", style = T.s24, pad = PaddingValues(0.dp))
+    Txt(value?.let { "$it$unit" } ?: "brak", T.s20, modifier = Modifier.width(110.dp), lines = 1, align = TextAlign.Center)
+    Btn({ set(if (value == null) start else value + step) }, Modifier.size(48.dp), "+", label = "$title: więcej", style = T.s24, pad = PaddingValues(0.dp))
+}
+
 // ---------------- Kanaly ----------------
 @Composable
 private fun ChannelsPage(ui: UiState, actions: Actions) {
@@ -490,10 +542,21 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions, up: Bo
             }
             Option("Ukryj", v.id in s.hidden) { actions.change { it.copy(hidden = flip(it.hidden)) } }
             if (canWarn(v.func)) Option("Ostrzegaj", v.id in s.warn) { actions.change { it.copy(warn = flip(it.warn)) } }
+            if (canNotify(v.func)) Option("Powiadamiaj", s.notifies(v.id, v.func)) { actions.change { it.copy(notifyFlip = flip(it.notifyFlip)) } }
+            if (hasLimit(v.func)) Option("Powiadamiaj", v.id in s.limits) {
+                actions.change { it.copy(limits = if (v.id in it.limits) it.limits - v.id else it.limits + (v.id to if (isMeasure(v.func)) Limit(high = 30) else Limit(high = 3000))) }
+            }
             if (canInvert(v.func)) Option("Odwróć czujnik", v.id in s.inverted) { actions.change { it.copy(inverted = flip(it.inverted)) } }
             if (v.func == 40 || v.func == 45) Option("Termometr zewnętrzny", v.id == s.outdoor) {
                 actions.change { it.copy(outdoor = if (it.outdoor == v.id) 0 else v.id) }
             }
+        }
+        s.limits[v.id]?.let { l ->
+            fun set(n: Limit) = actions.change { it.copy(limits = it.limits + (v.id to n)) }
+            if (isMeasure(v.func)) {
+                LimitLine("Temperatura powyżej", l.high, "°", 1, 30) { set(l.copy(high = it)) }
+                LimitLine("Temperatura poniżej", l.low, "°", 1, 5) { set(l.copy(low = it)) }
+            } else LimitLine("Moc powyżej", l.high, " W", 100, 3000) { set(l.copy(high = it?.coerceAtLeast(100))) }
         }
         if (canInvert(v.func) && v.id in s.inverted) Txt("Sprawdź, czy ten czujnik nie jest już odwrócony w SUPLA Cloud. Odwrócenie w obu miejscach się znosi.", T.s16, C.Orange)
     }
