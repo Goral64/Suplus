@@ -71,6 +71,7 @@ import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
 import io.github.lector81.suplus.core.HvacMode
 import io.github.lector81.suplus.core.Group
+import io.github.lector81.suplus.core.Notice
 import io.github.lector81.suplus.core.Room
 import io.github.lector81.suplus.core.Scene
 import io.github.lector81.suplus.core.Tab
@@ -103,6 +104,8 @@ data class UiState(
     val cities: CitySearch = CitySearch.Idle,
     val scenes: List<Scene> = emptyList(),
     val groups: List<Group> = emptyList(),
+    val notices: List<Notice> = emptyList(),                 // historia, najnowsze pierwsze
+    val popup: Pair<Int, Notice?> = 0 to null,               // nowe powiadomienie do pokazania na ekranie
     val asleep: Boolean = false,                             // ekran przygaszony: pora na wygaszacz
 )
 
@@ -123,6 +126,9 @@ interface Actions {
     fun installUpdate()
     fun allowAutostart()
     fun findCity(name: String)
+    fun readNotices()
+    fun clearNotices()
+    fun testNotice(kind: Int)
     fun group(op: Op, id: Int, param: Int = 0)
     fun scene(id: Int, run: Boolean)
 }
@@ -144,6 +150,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
     var room by rememberSaveable { mutableStateOf(startRoom) }
     var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
     var thermostat by remember { mutableStateOf<Int?>(null) }   // wybor trybu: ID termostatu
+    var page by rememberSaveable { mutableStateOf(startPage) }   // strona, na ktorej otworzy sie Panel
+    var bell by remember { mutableStateOf<Long?>(null) }      // otwarta lista powiadomien: do kiedy byly przeczytane
+    val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
     var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
     var question by remember { mutableStateOf<Question?>(null) }
 
@@ -171,9 +180,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 if (!ui.settings.setupDone && ui.link.link != Link.OK) SetupScreen(ui, actions)
                 else Row(Modifier.fillMaxSize()) {
-                    SideBar(tab, tabs, rooms, room, ui.channels) { t, r -> tab = t; room = r }
+                    SideBar(tab, tabs, rooms, room, ui.channels) { t, r -> tab = t; room = r; page = Page.STATUS }
                     Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
-                        Header(ui, { tab = Tab.PANEL }) {
+                        Header(ui, { tab = Tab.PANEL }, openBell) {
                             if (ui.settings.voiceInfo) actions.listen()
                             else question = Question(
                                 "Sterowanie głosem",
@@ -185,8 +194,8 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                             }
                         }
                         Spacer(Modifier.height(18.dp))
-                        key(tab, room) {
-                            if (tab == Tab.PANEL) SettingsScreen(ui, actions, startPage, { picking = true }) { question = it }
+                        key(tab, room, page) {
+                            if (tab == Tab.PANEL) SettingsScreen(ui, actions, page, { picking = true }) { question = it }
                             else if (tab == Tab.SCENES) ScenesPage(ui, actions)
                             else if (tab == Tab.GROUPS) GroupsPage(ui, actions) { question = it }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -208,7 +217,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                         }
                     }
                 }
+                NoticePopup(ui, openBell)
                 Toast(ui.message)
+                bell?.let { seen -> NoticeBox(ui, seen, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
                 if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->
@@ -272,7 +283,7 @@ private fun RoomButton(r: Room, on: Boolean, high: Int, channels: List<ChannelVi
 }
 
 @Composable
-private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
+private fun Header(ui: UiState, onUpdate: () -> Unit, onBell: () -> Unit, onMic: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column {
             Txt("%02d:%02d".format(ui.now.hour, ui.now.minute), T.s60, lines = 1)
@@ -284,8 +295,9 @@ private fun Header(ui: UiState, onUpdate: () -> Unit, onMic: () -> Unit) {
         val (text, color) = linkText(ui.link)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(10.dp).background(color, CircleShape))
-            Txt(text, T.s16, C.Mut, lines = 1)
+            Txt(text.replace(" z SUPLA", "\nz SUPLA").replace("Brak konf", "Brak\nkonf"), T.s16, C.Mut, lines = 2)
         }
+        Bell(ui, onBell)
         if (ui.settings.voice) Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
     }
 }

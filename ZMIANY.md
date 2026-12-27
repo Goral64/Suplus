@@ -1,5 +1,12 @@
 # Co się zmieniło
 
+## 0.5.2
+- **Powiadomienia z dzwonkiem** obok mikrofonu. Nowe powiadomienie: czerwony, pulsujący dzwonek z liczbą, do wyboru okienko na ekranie i dźwięk.
+  Panel powiadamia o zalaniu, zaworach i słabej baterii, a po włączeniu „Powiadamiaj” w Panel → Kanały także o ruchu, otwarciu, włączeniu i przekroczonej temperaturze lub mocy.
+- **Cała historia powiadomień** (do 1000) w Panel → Powiadomienia.
+- Powiadomienia tworzy Suplus, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.
+- Mikrofon pulsuje, gdy panel słucha. Stan połączenia zajmuje dwie linie.
+
 ## 0.5.1
 - **Lupka w Panel → Kanały:** szuka po nazwie, rodzaju i lokalizacji, także bez polskich liter.
 - **Sceny i grupy na ekranie głównym:** zaznacz „Ekran główny” przy scenie lub grupie w Panel → Kanały.

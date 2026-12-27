@@ -3,7 +3,9 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.Limit
 import io.github.lector81.suplus.core.PinStore
+import io.github.lector81.suplus.core.notifiesByDefault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.security.SecureRandom
@@ -35,6 +37,14 @@ data class Settings(
     val warnQuiet: Boolean = false,
     val warnFrom: Int = 22 * 60,
     val warnTo: Int = 6 * 60,
+    // powiadomienia
+    val notifyFlip: Set<Int> = emptySet(),                   // kanaly z odwrotnym ustawieniem niz domyslne (notifiesByDefault)
+    val limits: Map<Int, Limit> = emptyMap(),
+    val noticePopup: Boolean = true,
+    val noticeSound: Int = 3,                                // numer z Signals.NOTICE, -1 = bez dzwieku
+    val noticeBattery: Boolean = true,
+    val noticeOffline: Boolean = false,
+    val noticesSeen: Long = 0,                               // powiadomienia do tej chwili sa przeczytane
     val soundOn: Boolean = true,
     val volume: Int = 70,
 
@@ -58,6 +68,7 @@ data class Settings(
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
+    fun notifies(id: Int, func: Int): Boolean = notifiesByDefault(func) != (id in notifyFlip)
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
 
@@ -100,6 +111,13 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("wq", s.warnQuiet)
             putInt("wqf", s.warnFrom)
             putInt("wqt", s.warnTo)
+            putString("nflip", s.notifyFlip.joinToString(","))
+            putString("nlim", s.limits.entries.joinToString(";") { (id, l) -> "$id:${l.low ?: ""}:${l.high ?: ""}" })
+            putBoolean("npop", s.noticePopup)
+            putInt("nsnd", s.noticeSound)
+            putBoolean("nbat", s.noticeBattery)
+            putBoolean("noff", s.noticeOffline)
+            putLong("nseen", s.noticesSeen)
             putBoolean("snd", s.soundOn)
             putInt("vol", s.volume)
             putBoolean("brsys", s.systemBrightness)
@@ -133,6 +151,11 @@ class SettingsStore(context: Context) : PinStore {
     var readings: String
         get() = prefs.getString("odczyty", "") ?: ""
         set(v) = prefs.edit { putString("odczyty", v) }
+
+    /** Ostatnio znane stany kanalow dla powiadomien (Notices.save). */
+    var noticeMemory: String
+        get() = prefs.getString("nmem", "") ?: ""
+        set(v) = prefs.edit { putString("nmem", v) }
 
     override fun get(host: String): String? = prefs.getString("pin:$host", null)
     override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
@@ -176,6 +199,17 @@ class SettingsStore(context: Context) : PinStore {
             warnQuiet = prefs.getBoolean("wq", d.warnQuiet),
             warnFrom = prefs.getInt("wqf", d.warnFrom),
             warnTo = prefs.getInt("wqt", d.warnTo),
+            notifyFlip = ids("nflip").toSet(),
+            limits = (prefs.getString("nlim", "") ?: "").split(';').mapNotNull { row ->
+                val p = row.split(':')
+                val id = p[0].toIntOrNull()
+                if (p.size != 3 || id == null) null else id to Limit(p[1].toIntOrNull(), p[2].toIntOrNull())
+            }.toMap(),
+            noticePopup = prefs.getBoolean("npop", d.noticePopup),
+            noticeSound = prefs.getInt("nsnd", d.noticeSound).coerceIn(-1, 4),
+            noticeBattery = prefs.getBoolean("nbat", d.noticeBattery),
+            noticeOffline = prefs.getBoolean("noff", d.noticeOffline),
+            noticesSeen = prefs.getLong("nseen", 0),
             soundOn = prefs.getBoolean("snd", d.soundOn),
             volume = prefs.getInt("vol", d.volume).coerceIn(0, 100),
             systemBrightness = prefs.getBoolean("brsys", d.systemBrightness),

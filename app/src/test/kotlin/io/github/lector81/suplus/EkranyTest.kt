@@ -26,6 +26,10 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import io.github.lector81.suplus.core.Notice
+import io.github.lector81.suplus.core.Limit
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -146,6 +150,9 @@ class EkranyTest {
         override fun installUpdate() = Unit
         override fun group(op: Op, id: Int, param: Int) { sent += "grupa $op $id $param" }
         override fun scene(id: Int, run: Boolean) { sent += "scena $id $run" }
+        override fun readNotices() { sent += "przeczytane" }
+        override fun clearNotices() { sent += "wyczysc" }
+        override fun testNotice(kind: Int) { sent += "dzwiek $kind" }
         override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
@@ -560,6 +567,72 @@ class EkranyTest {
         rule.onNodeWithText("Światło").performClick()
         rule.mainClock.advanceTimeBy(30 * 60_000L)
         rule.onNodeWithText("BRAMY").assertDoesNotExist()                         // nigdy
+    }
+
+    // ---- 0.5.2: powiadomienia ----
+    private fun ago(min: Long) = state.now.minusMinutes(min).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val told get() = listOf(
+        Notice(ago(1), 10, 1000, "Zalanie – łazienka", "Wykryto zalanie.", true), Notice(ago(92), 37, 310, "Licznik główny", "3520 W, powyżej ustawionego progu 3000 W."),
+        Notice(ago(190), 11, 1010, "Ruch – garaż", "Wykryto ruch."), Notice(ago(1300), 1, 20, "Brama wjazdowa", "Otwarte dłużej niż 10 min."), Notice(ago(1500), 28, 230, "Okno – strych", "Słaba bateria."), Notice(ago(4400), 9, 230, "Okno – kuchnia", "Otwarte."),
+    )
+    private fun bell(seen: Long) = state.copy(settings = state.settings.copy(noticesSeen = seen), notices = told)
+
+    @Test
+    fun dzwonek() {
+        var ui by mutableStateOf(bell(ago(100)))
+        val live = object : Actions by actions { override fun readNotices() { ui = ui.copy(settings = ui.settings.copy(noticesSeen = ago(0))) } }
+        rule.setContent { PanelScreen(ui, live) }
+        shot("dzwonek-nowe")
+        rule.onNodeWithContentDescription("Powiadomienia, nowe: 2").performClick()
+        rule.onNodeWithText("Wykryto zalanie.").assertIsDisplayed()
+        shot("okno-powiadomien")
+        rule.onNodeWithContentDescription("Powiadomienia").assertExists()
+        rule.onNodeWithText("Cała historia i ustawienia").performClick()
+        rule.onNodeWithText("Tylko dzwonek").assertIsDisplayed()
+    }
+
+    @Test
+    fun okienkoPowiadomienia() {
+        var ui by mutableStateOf(bell(ago(100)))
+        rule.setContent { PanelScreen(ui, actions) }
+        ui = ui.copy(popup = 1 to told[0])
+        rule.waitForIdle()
+        rule.onNodeWithText("Wykryto zalanie.").assertIsDisplayed()
+        shot("okienko-powiadomienia")
+        rule.onNodeWithContentDescription("zamknij powiadomienie").performClick()
+        rule.onNodeWithText("Wykryto zalanie.").assertDoesNotExist()
+    }
+
+    @Test
+    fun historiaPowiadomien() {
+        show(bell(ago(100)), Tab.PANEL, Page.NOTICES)
+        shot("panel-powiadomienia")
+        rule.onNodeWithText("Kropla").performClick()
+        assertEquals("dzwiek 4", sent.last())
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        shot("panel-historia")
+        rule.onNodeWithText("WCZORAJ").assertExists()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        rule.onNodeWithText("Wyczyść historię").performClick()
+        assertEquals("dzwiek 4", sent.last { it != "przeczytane" })
+        rule.onNodeWithText("Wyczyść").performClick()
+        assertEquals("wyczysc", sent.last())
+    }
+
+    @Test
+    fun wyborPowiadomien() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.CHANNELS) }
+        rule.onNode(hasSetTextAction()).performTextInput("taras")
+        rule.onNodeWithText("Powiadamiaj").performClick()
+        assertEquals(Limit(high = 30), ui.settings.limits[17])
+        rule.onNodeWithText("Temperatura powyżej").assertIsDisplayed()
+        shot("panel-progi")
+        rule.onNodeWithContentDescription("wyczyść").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("ruch")
+        rule.onNodeWithText("Powiadamiaj").performClick()
+        assertEquals(true, ui.settings.notifies(11, 1010) && ui.settings.notifies(10, 1000) && !ui.settings.notifies(9, 230))
     }
 
     @Test
