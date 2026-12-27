@@ -2,41 +2,80 @@
 
 ![Suplus – Supla na tablecie, na dużym ekranie](grafiki/baner.png)
 
-**Panel [SUPLA](https://www.supla.org) na tablet z Androidem.** Odpowiednik firmware'u SupLans (ESP32-P4) w postaci aplikacji APK:
-ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Cloud jak aplikacja na telefonie i nie potrzebuje serwera w domu.
+**Nieoficjalny panel [SUPLA](https://www.supla.org) na tablet z Androidem.** Łączy się z SUPLA Cloud tak jak aplikacja na telefonie, ale pokazuje cały dom
+na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuflady. Nie potrzebuje serwera w domu i jest darmowy.
 
-**[Pobierz najnowszą wersję](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk)** · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Wesprzyj projekt](#wesprzyj-projekt)
+**[Pobierz najnowszą wersję](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk)** · [Co nowego](ZMIANY.md) · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Wesprzyj projekt](#wesprzyj-projekt)
 
-![Ekran główny](docs/ekran-glowny.png)
+![Najważniejsze ekrany Suplusa](grafiki/pokaz.gif)
 
-> **Status:** wczesna wersja do testów, działa już na pierwszym tablecie (11", Android 12). Uwagi i błędy zgłaszaj
-> w [Issues](https://github.com/Lector81/Suplus/issues) albo w [wątku na forum](https://forum.supla.org/viewtopic.php?t=19324).
+> **Status (0.5.6):** wymaga Androida 8.0 lub nowszego. Użytkownicy sprawdzili go między innymi na Androidzie 10, 12, 15 i 16 oraz na panelu Dahua. Projekt szybko się rozwija, więc zdarzają się błędy.
+> Zgłaszaj je w [Issues](https://github.com/Lector81/Suplus/issues) albo w [wątku na forum](https://forum.supla.org/viewtopic.php?t=19324).
 
 ## Co potrafi
 
-- **Ekran główny i zakładki** według rodzaju kanału (Bramy, Rolety, Klimat, Światło, Włączniki, Czujniki, Inne) albo według lokalizacji z SUPLA Cloud.
-- **Sterowanie:** bramy i furtki (z potwierdzeniem, przytrzymanie = impuls), rolety (pasek albo okno z roletą, którą przesuwasz palcem,
-  góra / stop / dół, zamknij wszystkie), termostaty (co 0,5°, z informacją, czy grzeją, chłodzą, czy czekają), światła z jasnością i kolorem,
-  włączniki i zawory (po zalaniu panel ostrzega i pyta przed otwarciem zaworu).
-- **Sceny i grupy** z SUPLA Cloud, w osobnych zakładkach.
-- **Dotyk, pilot i klawiatura:** na telewizorze z Androidem wybrany element ma białą obwódkę.
-- **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie. Panel może odpowiadać głosem i czytać powiadomienia, jeśli tablet ma polski głos.
-- **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
-- **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
-- **Bateria** czujników, które podają SUPLI jej poziom.
-- **Powiadomienia z historią:** zalanie, zawory, słaba bateria, a po włączeniu także ruch, otwarcie, temperatura i moc. Tworzy je panel, gdy jest na ekranie.
-- **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
-- **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
-  Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.
-- **Wygaszacz** (do wyboru): zegar, zegar z pogodą albo z prognozą na 5 dni.
-- **Panel ścienny:** pełny ekran, ekran stale włączony, start po włączeniu tabletu.
-- **Każdy tablet:** układ skaluje się do wielkości ekranu. Android 8.0 lub nowszy, układ poziomy.
+### Sterowanie
+
+- **Bramy, furtki i drzwi** z potwierdzeniem, przytrzymanie wysyła impuls.
+- **Rolety:** pasek albo okno z roletą, którą przesuwasz palcem. Okno może być wszędzie albo tylko poza ekranem głównym. Działają też żaluzje, markizy, zasłony i ekrany.
+- **Światła i włączniki:** jasność, barwa bieli i kolor, małe albo duże kafelki.
+- **Termostaty:** temperatura co 0,5°, tryb program / ręcznie / wyłączony oraz informacja, czy grzeją, chłodzą, czy czekają.
+- **Zawory:** widać zalanie, ręczne zamknięcie i problem z silnikiem. Przed otwarciem takiego zaworu panel ostrzega i pyta.
+- **Sceny i grupy** z SUPLA Cloud, w zakładkach i na ekranie głównym.
 
 <table>
-<tr><td><img src="docs/ekran-klimat.png" alt="Klimat"></td><td><img src="docs/ekran-rolety.png" alt="Rolety"></td></tr>
-<tr><td><img src="docs/ekran-ostrzezenie.png" alt="Ostrzeżenie o otwarciu"></td><td><img src="docs/panel-ekran.png" alt="Ustawienia ekranu"></td></tr>
-<tr><td><img src="docs/ekran-rolety-okna.png" alt="Okna z roletami"></td><td><img src="docs/ekran-czujniki.png" alt="Czujniki"></td></tr>
-<tr><td><img src="docs/okno-koloru.png" alt="Kolor światła"></td><td><img src="docs/ekran-lokalizacja.png" alt="Lokalizacja Salon"></td></tr>
+<tr><td><img src="docs/ekran-rolety-okna.png" alt="Okna z roletami"></td><td><img src="docs/okno-koloru.png" alt="Kolor światła"></td></tr>
+<tr><td><img src="docs/ekran-klimat.png" alt="Termostaty i temperatury"></td><td><img src="docs/ekran-grupy.png" alt="Grupy z SUPLA"></td></tr>
+</table>
+
+### Odczyty
+
+- **Liczniki energii:** moc, napięcie i prąd, każda faza osobno, energia pobrana i oddana.
+- **Woda, gaz i ciepło** oraz kanały ogólnego przeznaczenia z jednostką z SUPLA Cloud.
+- **Temperatura i wilgotność.** Gdy czujnik milczy, widać ostatni odczyt z godziną.
+- **Bateria** czujników, które podają SUPLI jej poziom.
+- **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
+
+![Czujniki i liczniki](docs/ekran-czujniki.png)
+
+### Powiadomienia i ostrzeżenia
+
+- **Dzwonek z historią** do 1000 wpisów, okienko na ekranie, dźwięk do wyboru i czytanie na głos.
+- Od razu włączone są zalanie, zawory i słaba bateria. Bramy, okna, ruch, światła i inne rodzaje włączysz jednym dotknięciem, a dla temperatury i mocy ustawisz próg.
+- **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, gdy brama lub okno są za długo otwarte. Z ciszą nocną.
+
+Powiadomienia tworzy sam Suplus i tylko wtedy, gdy jest na ekranie. Powiadomienia ustawione w SUPLA Cloud na razie do niego nie przychodzą, więc zostaw je też w telefonie.
+
+<table>
+<tr><td><img src="docs/okienko-powiadomienia.png" alt="Nowe powiadomienie"></td><td><img src="docs/panel-historia.png" alt="Historia powiadomień"></td></tr>
+</table>
+
+### Głos
+
+- Polecenia po polsku: po dotknięciu mikrofonu albo na komendę **„OK Supla”** (funkcja eksperymentalna).
+- Przykłady: „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”, „co jest otwarte”.
+- Bramy, drzwi i zawory zawsze pytają o potwierdzenie na ekranie.
+- Panel może odpowiadać głosem, jeśli tablet ma polski głos, zwykle z usług Google.
+
+### Panel ścienny
+
+- **Wygaszacz:** zegar, zegar z pogodą albo z prognozą na 5 dni.
+- **Przygaszanie** po ustawionym czasie, także do czarnego ekranu. Pierwszy dotyk tylko rozjaśnia ekran i niczego nie naciska.
+- Pełny ekran, ekran stale włączony, start po włączeniu tabletu, powrót na ekran główny po wybranym czasie.
+- Obsługa dotykiem, pilotem i klawiaturą. Układ poziomy, skaluje się do wielkości ekranu.
+
+<table>
+<tr><td><img src="docs/wygaszacz-prognoza.png" alt="Wygaszacz z prognozą"></td><td><img src="docs/glos-slucha.png" alt="Sterowanie głosem"></td></tr>
+</table>
+
+### Dopasowanie
+
+- Własny ekran główny i kolejność kanałów, a w ustawieniach lupka do szukania kanałów, scen i grup.
+- Zakładki według rodzaju urządzeń albo według lokalizacji z SUPLA Cloud, np. Salon i Kuchnia.
+- Ukrywanie wybranych kanałów oraz tych, które są offline.
+
+<table>
+<tr><td><img src="docs/ekran-lokalizacja.png" alt="Zakładki według lokalizacji"></td><td><img src="docs/panel-szukanie.png" alt="Szukanie kanałów"></td></tr>
 </table>
 
 ## Instalacja
@@ -49,7 +88,10 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 1. W SUPLA Cloud, w zakładce **Aplikacje**, włącz rejestrację aplikacji.
 2. W Suplus wpisz e-mail konta. Serwer znajdzie się sam, możesz go też podać (np. `svr5.supla.org`). Hasło konta jest opcjonalne.
 3. W SUPLA Cloud przypisz nowej aplikacji „Suplus …” identyfikator dostępu. Panel zobaczy kanały z lokalizacji tego identyfikatora.
-4. W zakładce **Panel → Kanały** wybierz kanały ekranu głównego, termometr zewnętrzny i kanały do ostrzeżeń.
+4. W **Panel → Kanały** wybierz kanały, sceny i grupy na ekran główny oraz to, o czym panel ma ostrzegać i powiadamiać.
+5. W **Panel → Ekran i dźwięk** wybierz miasto do pogody, wygaszacz i czas przygaszania.
+
+Panel sam sprawdza, czy jest nowa wersja, ale instaluje ją dopiero po Twojej zgodzie.
 
 ## Bezpieczeństwo
 
@@ -60,14 +102,16 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - Pogoda jest pobierana tylko po wybraniu miasta. Serwis Open-Meteo dostaje nazwę i położenie miasta, bez danych konta i kanałów.
 - Ustawienia nie są chronione hasłem: kto ma dostęp do tabletu, może je zmienić.
 
-## Różnice względem SupLans
+## Suplus a SupLans
+
+Suplus powstał jako odpowiednik firmware'u SupLans dla ESP32-P4 i ma dziś więcej funkcji. Najważniejsze różnice:
 
 - Ustawienia są w aplikacji (zakładka Panel), a nie na stronie WWW. Nie ma konfiguracji Wi-Fi, hasła do strony ani klawisza BOOT.
 - Panel sam znajduje i pobiera nową wersję, ale nic nie instaluje się bez zgody użytkownika.
 - „Zamknij wszystkie” rolety i otwarcie furtki pytają o potwierdzenie.
 - Zawory pokazują właściwy stan, ciepła woda użytkowa ma zakres 5–80°, a kilka szybkich dotknięć − / + wysyła jedno polecenie.
 - Po minucie w tle aplikacja rozłącza się z SUPLA. Ostrzeżenia działają tylko, gdy Suplus jest na ekranie.
-- Sterowanie głosem, którego w SupLans jeszcze nie ma.
+- W SupLans nie ma jeszcze między innymi: głosu, powiadomień z historią, scen i grup, pogody i wygaszacza z zegarem.
 
 ## Źródła danych
 
@@ -93,7 +137,11 @@ nie powstaje. Wersja do prób (`Suplus-test.apk`) jest tylko w Actions, na stron
 
 Aplikacja szuka nowych wersji w wydaniach tego repozytorium.
 
-Baner odświeża `python3 narzedzia/baner.py`: wstawia aktualny zrzut ekranu głównego do `grafiki/baner-wzor.png`.
+Baner odświeża `python3 narzedzia/baner.py`, a animację z tego opisu `python3 narzedzia/pokaz.py`. Oba korzystają ze zrzutów w `docs/`.
+
+## Podziękowania
+
+Za kod: [Goral64](https://github.com/Goral64) (ukrywanie kanałów offline). Za testy i pomysły: osobom z [wątku na forum SUPLA](https://forum.supla.org/viewtopic.php?t=19324).
 
 ## Wesprzyj projekt
 
