@@ -49,7 +49,7 @@ private fun partColor(p: Part): Color = when {
     else -> C.Orange
 }
 
-/** Ikona przypisanego kanalu. Zostaje takze w spoczynku, a bez lacznosci jest przekreslona. */
+/** Ikona przypisanego kanalu. Zostaje takze w spoczynku, a bez lacznosci ma wykrzyknik. */
 @Composable
 internal fun PartIcon(p: Part, size: Int = 20) {
     val color = partColor(p)
@@ -57,9 +57,13 @@ internal fun PartIcon(p: Part, size: Int = 20) {
         Modifier.size((size + 2).dp).semantics { contentDescription = "${p.name}: ${p.state.lowercase()}" }.drawWithContent {
             drawContent()
             if (!p.online) {
-                val e = 1.dp.toPx()
-                drawLine(C.Tile, Offset(e, e), Offset(this.size.width - e, this.size.height - e), 5.dp.toPx())
-                drawLine(C.Orange, Offset(e, e), Offset(this.size.width - e, this.size.height - e), 2.dp.toPx(), StrokeCap.Round)
+                val u = 1.dp.toPx()
+                val x = this.size.width - 2 * u
+                val h = this.size.height
+                // obwodka w kolorze kafelka oddziela wykrzyknik od ikony
+                drawLine(C.Tile, Offset(x, h - 13 * u), Offset(x, h - u), 7 * u, StrokeCap.Round)
+                drawLine(C.Orange, Offset(x, h - 13 * u), Offset(x, h - 6 * u), 3 * u, StrokeCap.Round)
+                drawCircle(C.Orange, 1.8f * u, Offset(x, h - 1.5f * u))
             }
         },
         contentAlignment = Alignment.Center,

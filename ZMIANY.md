@@ -1,7 +1,7 @@
 # Co się zmieniło
 
 ## 0.5.8
-- **Kanały przypisane do termostatu na jego kafelku:** pompa, źródło ciepła, dodatkowy termometr i czujnik okna. Szara ikona to spoczynek, kolorowa praca lub otwarte okno, a przekreślona brak łączności.
+- **Kanały przypisane do termostatu na jego kafelku:** pompa, źródło ciepła, dodatkowy termometr i czujnik okna. Szara ikona to spoczynek, kolorowa praca lub otwarte okno, a pomarańczowy wykrzyknik brak łączności.
 - **Termostat podrzędny** ma własny kafelek zaraz za głównym.
 - **Czujniki przypisane** do rolety, okna dachowego, zaworu i zbiornika widać jako ikonę przy ich nazwie. Zawór pokazuje, który czujnik wykrył zalanie.
 - **Okienko ze szczegółami:** dotknij ikon albo nazwy, aby zobaczyć pełne nazwy, stany i baterie.
