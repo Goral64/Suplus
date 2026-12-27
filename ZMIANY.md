@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.5.3
+- **Osobne czyszczenie powiadomień:** „Wyczyść listę” pod dzwonkiem sprząta tylko tę listę, a pełna historia zostaje w Panel → Powiadomienia.
+
 ## 0.5.2
 - **Powiadomienia z dzwonkiem** obok mikrofonu. Nowe powiadomienie: czerwony, pulsujący dzwonek z liczbą, do wyboru okienko na ekranie i dźwięk.
   Panel powiadamia o zalaniu, zaworach i słabej baterii, a po włączeniu „Powiadamiaj” w Panel → Kanały także o ruchu, otwarciu, włączeniu i przekroczonej temperaturze lub mocy.

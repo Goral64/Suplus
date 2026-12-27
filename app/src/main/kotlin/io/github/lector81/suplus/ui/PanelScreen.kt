@@ -219,7 +219,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 NoticePopup(ui, openBell)
                 Toast(ui.message)
-                bell?.let { seen -> NoticeBox(ui, seen, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
+                bell?.let { seen -> NoticeBox(ui, seen, actions, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
                 if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->

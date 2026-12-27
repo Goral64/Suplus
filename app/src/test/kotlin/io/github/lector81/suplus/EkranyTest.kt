@@ -585,10 +585,27 @@ class EkranyTest {
         shot("dzwonek-nowe")
         rule.onNodeWithContentDescription("Powiadomienia, nowe: 2").performClick()
         rule.onNodeWithText("Wykryto zalanie.").assertIsDisplayed()
-        shot("okno-powiadomien")
         rule.onNodeWithContentDescription("Powiadomienia").assertExists()
         rule.onNodeWithText("Cała historia i ustawienia").performClick()
         rule.onNodeWithText("Tylko dzwonek").assertIsDisplayed()
+    }
+
+    @Test
+    fun czyszczeniePodDzwonkiemZostawiaHistorie() {
+        var ui by mutableStateOf(bell(ago(0)))
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithContentDescription("Powiadomienia").performClick()
+        rule.onNodeWithText("Wykryto zalanie.").assertIsDisplayed()
+        shot("okno-powiadomien")
+        rule.onNodeWithText("Wyczyść listę").performClick()
+        rule.onNodeWithText("Wykryto zalanie.").assertDoesNotExist()
+        rule.onNodeWithText("Lista jest pusta", substring = true).assertIsDisplayed()
+        assertEquals(false, "wyczysc" in sent)
+        ui = ui.copy(notices = listOf(Notice(ago(0), 9, 230, "Okno – kuchnia", "Nowe otwarcie.")) + ui.notices)      // nowe znow widac
+        rule.onNodeWithText("Nowe otwarcie.").assertIsDisplayed()
+        rule.onNodeWithText("Cała historia i ustawienia").performClick()
+        rule.onNodeWithText("HISTORIA · 7").assertExists()
     }
 
     @Test

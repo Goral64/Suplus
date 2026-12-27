@@ -45,6 +45,7 @@ data class Settings(
     val noticeBattery: Boolean = true,
     val noticeOffline: Boolean = false,
     val noticesSeen: Long = 0,                               // powiadomienia do tej chwili sa przeczytane
+    val noticesCleared: Long = 0,                            // lista pod dzwonkiem pokazuje tylko pozniejsze; historia zostaje
     val soundOn: Boolean = true,
     val volume: Int = 70,
 
@@ -118,6 +119,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("nbat", s.noticeBattery)
             putBoolean("noff", s.noticeOffline)
             putLong("nseen", s.noticesSeen)
+            putLong("nclr", s.noticesCleared)
             putBoolean("snd", s.soundOn)
             putInt("vol", s.volume)
             putBoolean("brsys", s.systemBrightness)
@@ -210,6 +212,7 @@ class SettingsStore(context: Context) : PinStore {
             noticeBattery = prefs.getBoolean("nbat", d.noticeBattery),
             noticeOffline = prefs.getBoolean("noff", d.noticeOffline),
             noticesSeen = prefs.getLong("nseen", 0),
+            noticesCleared = prefs.getLong("nclr", 0),
             soundOn = prefs.getBoolean("snd", d.soundOn),
             volume = prefs.getInt("vol", d.volume).coerceIn(0, 100),
             systemBrightness = prefs.getBoolean("brsys", d.systemBrightness),
