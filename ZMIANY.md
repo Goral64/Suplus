@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.4.0
+- **Miasto i pogoda na górze ekranu:** nazwa miasta, opis, ikona i temperatura. Miasto wybierasz w Panel → Ekran i dźwięk. Bez miasta panel nic nie pobiera.
+  Temperaturę możesz zastąpić własnym termometrem z SUPLA, a opis i ikona zostają z pogody. Dane: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+
 ## 0.3.0
 - **Kafelki z ikoną i kolorową ramką:** żółta to światło, zielona gniazdko, pomarańczowa grzanie, niebieska chłodzenie albo otwarty zawór.
   Światła, włączniki i zawory mogą być małe albo duże (Panel → Ekran i dźwięk).

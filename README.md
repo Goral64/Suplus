@@ -21,6 +21,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - **Dotyk, pilot i klawiatura:** na telewizorze z Androidem wybrany element ma białą obwódkę.
 - **Sterowanie głosem** po polsku: po dotknięciu ikony mikrofonu albo na komendę „OK Supla” (do wyboru). Bramy zawsze pytają o potwierdzenie.
 - **Odczyty:** temperatura, wilgotność, moc, napięcie i prąd z licznika energii, liczniki wody, gazu i ciepła, kanały ogólnego przeznaczenia. Gdy czujnik milczy, widać ostatni odczyt z godziną.
+- **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
 - **Bateria** czujników, które podają SUPLI jej poziom.
 - **Ostrzeżenie o otwarciu:** okno na ekranie i sygnał co minutę, z ciszą nocną.
 - **Przygaszanie ekranu** po ustawionym czasie bez dotyku (15 s – 60 min albo nigdy) do wybranej jasności, także do czarnego ekranu.
@@ -53,6 +54,7 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - Certyfikat serwera jest sprawdzany. Serwer z własnym certyfikatem jest zapamiętywany przy pierwszym połączeniu, a późniejsza zmiana
   zatrzymuje połączenie do czasu potwierdzenia w **Panel → Konto SUPLA**.
 - Hasło „OK Supla” rozpoznaje sam tablet i ten dźwięk go nie opuszcza. Polecenie, gdy widać „Słucham”, trafia do usługi rozpoznawania mowy tabletu, zwykle Google.
+- Pogoda jest pobierana tylko po wybraniu miasta. Serwis Open-Meteo dostaje nazwę i położenie miasta, bez danych konta i kanałów.
 - Ustawienia nie są chronione hasłem: kto ma dostęp do tabletu, może je zmienić.
 
 ## Różnice względem SupLans
@@ -63,6 +65,10 @@ ten sam układ, te same zakładki i zasady działania. Łączy się z SUPLA Clou
 - Zawory pokazują właściwy stan, ciepła woda użytkowa ma zakres 5–80°, a kilka szybkich dotknięć − / + wysyła jedno polecenie.
 - Po minucie w tle aplikacja rozłącza się z SUPLA. Ostrzeżenia działają tylko, gdy Suplus jest na ekranie.
 - Sterowanie głosem, którego w SupLans jeszcze nie ma.
+
+## Źródła danych
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/) i nazwy miast z [GeoNames](https://www.geonames.org/), na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Budowanie
 

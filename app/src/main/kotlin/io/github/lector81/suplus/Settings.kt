@@ -20,7 +20,10 @@ data class Settings(
     val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
     val inverted: Set<Int> = emptySet(),
-    val outdoor: Int = 0,
+    val outdoor: Int = 0,                                    // wlasny termometr zamiast temperatury z pogody
+    val city: String = "",                                   // pogoda na gorze ekranu; puste = nic nie pobieraj
+    val cityLat: Float = 0f,
+    val cityLon: Float = 0f,
     val gateConfirm: Boolean = true,
 
     // ostrzezenie o otwarciu
@@ -80,6 +83,9 @@ class SettingsStore(context: Context) : PinStore {
             putString("hid", s.hidden.joinToString(","))
             putString("inv", s.inverted.joinToString(","))
             putInt("outd", s.outdoor)
+            putString("city", s.city)
+            putFloat("clat", s.cityLat)
+            putFloat("clon", s.cityLon)
             putBoolean("gconf", s.gateConfirm)
             putString("warn", s.warn.joinToString(","))
             putInt("wmin", s.warnMin)
@@ -149,6 +155,9 @@ class SettingsStore(context: Context) : PinStore {
             hidden = ids("hid").toSet(),
             inverted = ids("inv").toSet(),
             outdoor = prefs.getInt("outd", 0),
+            city = prefs.getString("city", "") ?: "",
+            cityLat = prefs.getFloat("clat", 0f),
+            cityLon = prefs.getFloat("clon", 0f),
             gateConfirm = prefs.getBoolean("gconf", d.gateConfirm),
             warn = ids("warn").toSet(),
             warnMin = prefs.getInt("wmin", d.warnMin).coerceIn(1, 120),

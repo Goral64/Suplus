@@ -2,6 +2,7 @@ package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.lector81.suplus.CitySearch
 import io.github.lector81.suplus.UpdateState
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Kind
@@ -168,6 +170,7 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         ) { v -> actions.change { it.copy(byLocation = v) } }
         Choice("Światła, włączniki i zawory", "Małe kafelki mieszczą więcej, duże łatwiej trafić palcem.", "Małe", "Duże", s.bigTiles) { v -> actions.change { it.copy(bigTiles = v) } }
     }
+    WeatherCard(ui, actions)
     Card("PRZYGASZANIE") {
         val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)
         Stepper(
@@ -203,6 +206,40 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
             actions.testSound()
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeatherCard(ui: UiState, actions: Actions) = Card("POGODA NA GÓRZE EKRANU") {
+    val s = ui.settings
+    var name by rememberSaveable { mutableStateOf("") }
+    if (s.city.isNotEmpty()) Line(s.city, if (ui.weather != null) "Pogoda odświeża się co 15 minut." else "Czekam na pogodę...") {
+        Btn({ actions.change { it.copy(city = "") } }, Modifier.height(48.dp), "Usuń", style = T.s16, label = "usuń miasto")
+    }
+    Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f)) { Field(if (s.city.isEmpty()) "Miasto" else "Zmień miasto", name, KeyboardType.Text, { actions.findCity(name) }) { name = it } }
+        Btn({ actions.findCity(name) }, Modifier.height(56.dp), "Szukaj", style = T.s20)
+    }
+    when (val f = ui.cities) {
+        CitySearch.Idle -> Unit
+        CitySearch.Searching -> Txt("Szukam...", T.s16, C.Mut)
+        is CitySearch.Failed -> Txt(f.message, T.s16, C.Orange)
+        is CitySearch.Found -> for (c in f.list) Btn({
+            actions.change { it.copy(city = c.name, cityLat = c.lat.toFloat(), cityLon = c.lon.toFloat()) }
+            actions.findCity("")
+            name = ""
+        }, Modifier.widthIn(max = 640.dp).fillMaxWidth().height(52.dp), if (c.region.isEmpty()) c.name else "${c.name} · ${c.region}", style = T.s16)
+    }
+    val own = ui.channels.filter { it.func == 40 || it.func == 45 }
+    if (own.isNotEmpty()) {
+        Txt("Temperatura", T.s20)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Option("Z pogody", own.none { it.id == s.outdoor }) { actions.change { it.copy(outdoor = 0) } }
+            for (v in own) Option(v.name, v.id == s.outdoor) { actions.change { it.copy(outdoor = v.id) } }
+        }
+        Txt("Własny termometr z SUPLA zastępuje tylko temperaturę. Opis i ikona zostają z pogody.", T.s16, C.Mut)
+    }
+    Txt("Dane pogodowe: Open-Meteo.com, nazwy miast: GeoNames (CC BY 4.0). Serwis dostaje tylko nazwę i położenie miasta.", T.s16, C.Mut)
 }
 
 @Composable
