@@ -115,12 +115,18 @@ internal fun NoticePopup(ui: UiState, open: () -> Unit) {
 
 /** Ostatnie powiadomienia po dotknieciu dzwonka. seen = do kiedy byly przeczytane przed otwarciem. */
 @Composable
-internal fun NoticeBox(ui: UiState, seen: Long, all: () -> Unit, close: () -> Unit) = Shade(close) {
+internal fun NoticeBox(ui: UiState, seen: Long, actions: Actions, all: () -> Unit, close: () -> Unit) = Shade(close) {
     Column(Modifier.width(760.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Txt("Powiadomienia", T.s24)
+        val list = ui.notices.filter { it.at > ui.settings.noticesCleared }.take(30)
+        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt("Powiadomienia", T.s24, modifier = Modifier.weight(1f))
+            // sprzata tylko te liste; pelna historia zostaje w Panel -> Powiadomienia
+            if (list.isNotEmpty()) Btn({ actions.change { it.copy(noticesCleared = list.first().at) } }, Modifier.height(44.dp), "Wyczyść listę", style = T.s16)
+        }
+        if (list.isEmpty() && ui.notices.isNotEmpty()) Txt("Lista jest pusta. Wcześniejsze powiadomienia znajdziesz w całej historii.", T.s20, C.Mut)
         if (ui.notices.isEmpty()) Txt("Nie ma jeszcze żadnych powiadomień. W Panel → Kanały wybierzesz, o czym panel ma powiadamiać.", T.s20, C.Mut)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(ui.notices.take(30)) { NoticeRow(it, ui.now, it.at > seen) }
+            items(list) { NoticeRow(it, ui.now, it.at > seen) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(all, Modifier.weight(1f).height(52.dp), "Cała historia i ustawienia", style = T.s16)

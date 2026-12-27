@@ -65,6 +65,7 @@ import io.github.lector81.suplus.Weather
 import io.github.lector81.suplus.UpdateState
 import io.github.lector81.suplus.VoiceState
 import io.github.lector81.suplus.Warning
+import io.github.lector81.suplus.core.Away
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
@@ -79,11 +80,13 @@ import io.github.lector81.suplus.core.VoiceCommand
 import io.github.lector81.suplus.core.channelsFor
 import io.github.lector81.suplus.core.channelsIn
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.hiddenAway
 import io.github.lector81.suplus.core.ordered
 import io.github.lector81.suplus.core.roomsOf
 import io.github.lector81.suplus.core.visibleTabs
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 data class UiState(
     val settings: Settings,
@@ -107,7 +110,12 @@ data class UiState(
     val notices: List<Notice> = emptyList(),                 // historia, najnowsze pierwsze
     val popup: Pair<Int, Notice?> = 0 to null,               // nowe powiadomienie do pokazania na ekranie
     val asleep: Boolean = false,                             // ekran przygaszony: pora na wygaszacz
-)
+    val away: Map<Int, Away> = emptyMap(),                   // od kiedy kanaly sa offline
+) {
+    /** Ukryte recznie i te, ktore sa za dlugo offline. */
+    val hidden: Set<Int> get() = settings.hidden + hiddenOffline
+    val hiddenOffline: Set<Int> get() = hiddenAway(away, settings.hideOffline, settings.watched(channels), now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+}
 
 interface Actions {
     fun send(op: Op, id: Int, param: Int = 0)
@@ -129,6 +137,7 @@ interface Actions {
     fun readNotices()
     fun clearNotices()
     fun testNotice(kind: Int)
+    fun hideOffline(ids: Set<Int>)
     fun group(op: Op, id: Int, param: Int = 0)
     fun scene(id: Int, run: Boolean)
 }
@@ -162,13 +171,14 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
         val k = (maxWidth.value / 1280f).coerceIn(0.6f, 1.6f)
         CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f))) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val hidden = ui.hidden
                 val byRoom = ui.settings.byLocation
                 val scenes = ui.scenes.isNotEmpty()
                 val groups = ui.groups.isNotEmpty()
-                val tabs = remember(ui.channels, ui.settings.hidden, byRoom, scenes, groups) {
-                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, ui.settings.hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups })
+                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups) {
+                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups })
                 }
-                val rooms = remember(ui.channels, ui.settings.hidden, byRoom) { if (byRoom) roomsOf(ui.channels, ui.settings.hidden) else emptyList() }
+                val rooms = remember(ui.channels, hidden, byRoom) { if (byRoom) roomsOf(ui.channels, hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
                 // po ustawionym czasie bez dotyku wracamy na ekran glowny
@@ -200,9 +210,9 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                             else if (tab == Tab.GROUPS) GroupsPage(ui, actions) { question = it }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
-                                val list = remember(ui.channels, ui.settings.favourites, ui.settings.hidden, ui.settings.order) {
+                                val list = remember(ui.channels, ui.settings.favourites, hidden, ui.settings.order) {
                                     val all = ordered(ui.channels, ui.settings.order)
-                                    if (tab == Tab.ROOM) channelsIn(room, all, ui.settings.hidden) else channelsFor(tab, all, ui.settings.favourites, ui.settings.hidden)
+                                    if (tab == Tab.ROOM) channelsIn(room, all, hidden) else channelsFor(tab, all, ui.settings.favourites, hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                                     val extra = tab == Tab.HOME && HomeExtras(ui, actions) { question = it }
@@ -219,7 +229,7 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 }
                 NoticePopup(ui, openBell)
                 Toast(ui.message)
-                bell?.let { seen -> NoticeBox(ui, seen, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
+                bell?.let { seen -> NoticeBox(ui, seen, actions, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
                 if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->

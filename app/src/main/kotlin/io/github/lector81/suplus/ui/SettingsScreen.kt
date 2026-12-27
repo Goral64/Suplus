@@ -55,6 +55,7 @@ import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.Signals
 import io.github.lector81.suplus.core.SuplaClient
 import io.github.lector81.suplus.core.Limit
+import io.github.lector81.suplus.core.awayText
 import io.github.lector81.suplus.core.canInvert
 import io.github.lector81.suplus.core.canNotify
 import io.github.lector81.suplus.core.hasLimit
@@ -65,6 +66,9 @@ import io.github.lector81.suplus.core.funcName
 import io.github.lector81.suplus.core.groupOf
 import io.github.lector81.suplus.core.moved
 import io.github.lector81.suplus.core.ordered
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 enum class Page(val title: String) { STATUS("Stan"), CHANNELS("Kanały"), DISPLAY("Ekran i dźwięk"), VOICE("Głos"), WARNING("Ostrzeżenia"), NOTICES("Powiadomienia"), ACCOUNT("Konto SUPLA") }
 
@@ -184,6 +188,7 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         Choice("Światła, włączniki i zawory", "Małe kafelki mieszczą więcej, duże łatwiej trafić palcem.", "Małe", "Duże", s.bigTiles) { v -> actions.change { it.copy(bigTiles = v) } }
     }
     WeatherCard(ui, actions, onPick)
+    OfflineCard(ui, actions)
     Card("PRZYGASZANIE") {
         val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)
         Stepper(
@@ -235,6 +240,25 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
             actions.change { it.copy(volume = v) }
             actions.testSound()
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OfflineCard(ui: UiState, actions: Actions) = Card("KANAŁY OFFLINE") {
+    val s = ui.settings
+    Txt("Ukrywaj kanały offline", T.s20)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((h, n) in listOf(-1 to "nigdy", 0 to "od razu", 24 to "po 1 dniu", 168 to "po 7 dniach", 720 to "po 30 dniach")) Option(n, s.hideOffline == h) { actions.change { it.copy(hideOffline = h) } }
+    }
+    Txt("SUPLA nie podaje, od kiedy urządzenie jest offline, więc panel liczy czas od chwili, gdy sam to zauważy. Po powrocie połączenia kanał sam wraca na ekran. Czujniki zalania, zawory i kanały z „Ostrzegaj” lub „Powiadamiaj” zawsze są widoczne.", T.s16, C.Mut)
+    val off = ui.channels.filter { it.func != 0 && !it.child && !it.online && it.id !in s.hidden }
+    val gone = ui.hiddenOffline
+    val keep = s.watched(ui.channels)
+    val rest = off.filter { it.id !in gone && it.id !in keep && it.id in ui.away }
+    Line("Teraz offline: ${off.size}, w tym ukryte: ${off.count { it.id in gone }}") {
+        if (off.any { it.id in gone && ui.away[it.id]?.put == true }) Btn({ actions.hideOffline(emptySet()) }, Modifier.height(48.dp), "Cofnij ukrycie", style = T.s16)
+        if (rest.isNotEmpty()) Btn({ actions.hideOffline(rest.map { it.id }.toSet()) }, Modifier.height(48.dp), "Ukryj teraz wszystkie offline", style = T.s16)
     }
 }
 
@@ -416,7 +440,7 @@ private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(if (ui.notices.isEmpty()) "HISTORIA" else "HISTORIA · ${ui.notices.size}", T.s16, C.Mut, Modifier.weight(1f), lines = 1)
-                if (ui.notices.isNotEmpty()) Btn({ ask(Question("Wyczyścić historię?", "Usunięte zostaną wszystkie powiadomienia z tego tabletu.", "Wyczyść") { actions.clearNotices() }) }, Modifier.height(44.dp), "Wyczyść historię", style = T.s16)
+                if (ui.notices.isNotEmpty()) Btn({ ask(Question("Wyczyścić historię?", "Usunięte zostaną wszystkie powiadomienia z tego tabletu, także z listy pod dzwonkiem.", "Wyczyść") { actions.clearNotices() }) }, Modifier.height(44.dp), "Wyczyść historię", style = T.s16)
             }
         }
         if (days.isEmpty()) item { Txt("Nie ma jeszcze żadnych powiadomień.", T.s20, C.Mut, Modifier.padding(16.dp)) }
@@ -557,6 +581,10 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions, up: Bo
                 LimitLine("Temperatura powyżej", l.high, "°", 1, 30) { set(l.copy(high = it)) }
                 LimitLine("Temperatura poniżej", l.low, "°", 1, 5) { set(l.copy(low = it)) }
             } else LimitLine("Moc powyżej", l.high, " W", 100, 3000) { set(l.copy(high = it?.coerceAtLeast(100))) }
+        }
+        ui.away[v.id]?.takeIf { !v.online }?.let { a ->
+            val since = awayText(LocalDateTime.ofInstant(Instant.ofEpochMilli(a.since), ZoneId.systemDefault()), ui.now)
+            Txt("Offline co najmniej od $since" + if (v.id in ui.hiddenOffline) ", dlatego ukryty" else "", T.s16, C.Mut)
         }
         if (canInvert(v.func) && v.id in s.inverted) Txt("Sprawdź, czy ten czujnik nie jest już odwrócony w SUPLA Cloud. Odwrócenie w obu miejscach się znosi.", T.s16, C.Orange)
     }

@@ -3,8 +3,10 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Limit
 import io.github.lector81.suplus.core.PinStore
+import io.github.lector81.suplus.core.canNotify
 import io.github.lector81.suplus.core.notifiesByDefault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,7 @@ data class Settings(
     val homeGroups: List<Int> = emptyList(),
     val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
+    val hideOffline: Int = -1,                               // ukrywaj kanaly offline od tylu godzin; 0 = od razu, -1 = nigdy
     val inverted: Set<Int> = emptySet(),
     val outdoor: Int = 0,                                    // wlasny termometr zamiast temperatury z pogody
     val city: String = "",                                   // pogoda na gorze ekranu; puste = nic nie pobieraj
@@ -45,6 +48,7 @@ data class Settings(
     val noticeBattery: Boolean = true,
     val noticeOffline: Boolean = false,
     val noticesSeen: Long = 0,                               // powiadomienia do tej chwili sa przeczytane
+    val noticesCleared: Long = 0,                            // lista pod dzwonkiem pokazuje tylko pozniejsze; historia zostaje
     val soundOn: Boolean = true,
     val volume: Int = 70,
 
@@ -68,6 +72,8 @@ data class Settings(
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
+    /** Kanaly, ktorych nie wolno ukryc, gdy sa offline: z ostrzezeniem albo powiadomieniem, w tym zalanie i zawory. */
+    fun watched(channels: List<ChannelView>): Set<Int> = warn + limits.keys + channels.filter { canNotify(it.func) && notifies(it.id, it.func) }.map { it.id }
     fun notifies(id: Int, func: Int): Boolean = notifiesByDefault(func) != (id in notifyFlip)
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
@@ -99,6 +105,7 @@ class SettingsStore(context: Context) : PinStore {
             putInt("back", s.homeAfter)
             putString("order", s.order.joinToString(","))
             putString("hid", s.hidden.joinToString(","))
+            putInt("hoff", s.hideOffline)
             putString("inv", s.inverted.joinToString(","))
             putInt("outd", s.outdoor)
             putString("city", s.city)
@@ -118,6 +125,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("nbat", s.noticeBattery)
             putBoolean("noff", s.noticeOffline)
             putLong("nseen", s.noticesSeen)
+            putLong("nclr", s.noticesCleared)
             putBoolean("snd", s.soundOn)
             putInt("vol", s.volume)
             putBoolean("brsys", s.systemBrightness)
@@ -157,6 +165,11 @@ class SettingsStore(context: Context) : PinStore {
         get() = prefs.getString("nmem", "") ?: ""
         set(v) = prefs.edit { putString("nmem", v) }
 
+    /** Od kiedy kanaly sa offline (Offline.save). */
+    var offline: String
+        get() = prefs.getString("offline", "") ?: ""
+        set(v) = prefs.edit { putString("offline", v) }
+
     override fun get(host: String): String? = prefs.getString("pin:$host", null)
     override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
     /** Panel ma sie otworzyc po podmianie na nowa wersje (jednorazowo). */
@@ -187,6 +200,7 @@ class SettingsStore(context: Context) : PinStore {
             homeAfter = prefs.getInt("back", d.homeAfter).coerceIn(0, 60),
             order = ids("order"),
             hidden = ids("hid").toSet(),
+            hideOffline = prefs.getInt("hoff", d.hideOffline).coerceIn(-1, 8760),
             inverted = ids("inv").toSet(),
             outdoor = prefs.getInt("outd", 0),
             city = prefs.getString("city", "") ?: "",
@@ -210,6 +224,7 @@ class SettingsStore(context: Context) : PinStore {
             noticeBattery = prefs.getBoolean("nbat", d.noticeBattery),
             noticeOffline = prefs.getBoolean("noff", d.noticeOffline),
             noticesSeen = prefs.getLong("nseen", 0),
+            noticesCleared = prefs.getLong("nclr", 0),
             soundOn = prefs.getBoolean("snd", d.soundOn),
             volume = prefs.getInt("vol", d.volume).coerceIn(0, 100),
             systemBrightness = prefs.getBoolean("brsys", d.systemBrightness),

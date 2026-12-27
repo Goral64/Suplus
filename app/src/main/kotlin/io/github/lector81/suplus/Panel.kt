@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import io.github.lector81.suplus.core.Away
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Event
 import io.github.lector81.suplus.core.Identity
@@ -22,6 +23,7 @@ import io.github.lector81.suplus.core.Op
 import java.io.File
 import java.util.concurrent.Executors
 import io.github.lector81.suplus.core.Scene
+import io.github.lector81.suplus.core.Offline
 import io.github.lector81.suplus.core.OpenWarn
 import io.github.lector81.suplus.core.SuplaChannel
 import io.github.lector81.suplus.core.Readings
@@ -32,6 +34,7 @@ import io.github.lector81.suplus.core.VoiceParser
 import io.github.lector81.suplus.core.VoiceReply
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.cleanHost
+import io.github.lector81.suplus.core.hiddenAway
 import io.github.lector81.suplus.core.inQuiet
 import io.github.lector81.suplus.core.sinceText
 import io.github.lector81.suplus.core.viewsOf
@@ -84,6 +87,10 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val channels: StateFlow<List<ChannelView>> = combine(raw, settings.map { it.inverted }.distinctUntilChanged(), known) { list, inv, old ->
         viewsOf(list, inv, old)
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val offline = Offline(Offline.load(store.offline))
+    private val awayState = MutableStateFlow(offline.all)
+    val away: StateFlow<Map<Int, Away>> get() = awayState
 
     /** Komunikat na dole ekranu; numer odroznia dwa takie same komunikaty. */
     private val messageState = MutableStateFlow(0 to "")
@@ -190,7 +197,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** Pierwszy zrozumialy wariant. Z dalszych wariantow, mniej pewnych, nic nie wykonuje sie bez potwierdzenia. */
     private fun heard(texts: List<String>) {
         wake.value++
-        val parser = VoiceParser(channels.value, settings.value.hidden)
+        val s = settings.value
+        val parser = VoiceParser(channels.value, s.hidden + hiddenAway(away.value, s.hideOffline, s.watched(channels.value), System.currentTimeMillis()))
         val replies = texts.map { it to parser.parse(it) }
         val best = replies.indexOfFirst { it.second !is VoiceReply.Unknown }.coerceAtLeast(0)
         val (text, reply) = replies[best]
@@ -269,6 +277,14 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     fun group(op: Op, id: Int, param: Int = 0) = client.sendGroup(op, id, param)
     fun scene(id: Int, run: Boolean) = client.sendScene(id, run)
     fun say(text: String) { messageState.value = messageState.value.first + 1 to text }
+
+    /** Ukrywa kanaly offline do powrotu polaczenia; pusty zbior = pokaz je z powrotem. */
+    fun hideOffline(ids: Set<Int>) = synchronized(offline) {
+        if (ids.isEmpty()) offline.back() else offline.put(ids)
+        awayState.value = offline.all
+        store.offline = offline.save()
+    }
+
     fun testSound() = sound.play(settings.value.warnSound, settings.value.volume)
 
     fun connect(email: String, server: String, password: String) {
@@ -367,13 +383,20 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             readings.feed(channels, System.currentTimeMillis())
             known.value = readings.all
         }
+        synchronized(offline) {
+            offline.feed(channels, System.currentTimeMillis())
+            awayState.value = offline.all
+        }
         raw.value = channels
         scope.launch { announce(notices.feed(channels, settings.value.inverted, rules(), System.currentTimeMillis())) }
     }
 
-    private fun keepReadings() = synchronized(readings) {
-        readings.mark(System.currentTimeMillis())
-        store.readings = readings.save()
+    private fun keepReadings() {
+        synchronized(readings) {
+            readings.mark(System.currentTimeMillis())
+            store.readings = readings.save()
+        }
+        synchronized(offline) { store.offline = offline.save() }
     }
 
     private fun forgetChannels() {
@@ -387,6 +410,11 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             readings.clear()
             known.value = emptyMap()
             store.readings = ""
+        }
+        synchronized(offline) {
+            offline.clear()
+            awayState.value = emptyMap()
+            store.offline = ""
         }
     }
 
