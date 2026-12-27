@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -68,13 +69,19 @@ fun WeatherBar(ui: UiState, modifier: Modifier) {
         val all = m.indices.filter { want[it] > 0 }
         val use = if (total(all) <= c.maxWidth) all else all - 1
         val room = c.maxWidth - (total(use) - (if (0 in use) want[0] else 0))
-        val p = use.map { it to m[it].measure(Constraints(maxWidth = if (it == 0) room.coerceIn(0, want[0]) else Constraints.Infinity)) }
+        val p = use.map { it to m[it].measure(Constraints()) }
         val height = p.maxOfOrNull { it.second.height } ?: 0
+        val k = if (want[0] > 0) (room.toFloat() / want[0]).coerceIn(0.5f, 1f) else 1f      // dluga nazwa maleje, zamiast sie urywac
+        fun wide(i: Int, w: Int) = if (i == 0) (w * k).toInt() else w
         layout(c.maxWidth, height) {
-            var x = (c.maxWidth - p.sumOf { it.second.width } - use.dropLast(1).sumOf { gaps[it] }).coerceAtLeast(0) / 2
+            var x = (c.maxWidth - p.sumOf { wide(it.first, it.second.width) } - use.dropLast(1).sumOf { gaps[it] }).coerceAtLeast(0) / 2
             for ((i, b) in p) {
-                b.place(x, (height - b.height) / 2)
-                x += b.width + gaps.getOrElse(i) { 0 }
+                if (i == 0) b.placeWithLayer(x, (height - b.height) / 2) {
+                    scaleX = k
+                    scaleY = k
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                } else b.place(x, (height - b.height) / 2)
+                x += wide(i, b.width) + gaps.getOrElse(i) { 0 }
             }
         }
     }
@@ -87,7 +94,7 @@ fun WeatherIcon(sky: Sky, day: Boolean, modifier: Modifier) = Canvas(modifier) {
         when (sky) {
             Sky.CLEAR -> if (day) sun(32f, 24f, 1f) else moon(32f, 24f, 1f)
             Sky.PARTLY -> {
-                if (day) sun(44f, 16f, 0.72f) else moon(45f, 15f, 0.72f)
+                if (day) sun(44f, 16f, 0.72f, behind = true) else moon(45f, 15f, 0.72f)
                 translate(2f, 11f) { scale(0.82f, 0.82f, Offset.Zero) { cloud(C.Bg, 3f); cloud(C.Blue) } }
             }
             Sky.CLOUDY -> cloud(C.Blue)
@@ -107,9 +114,11 @@ fun WeatherIcon(sky: Sky, day: Boolean, modifier: Modifier) = Canvas(modifier) {
 private fun DrawScope.line(color: Color, x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 3.4f) =
     drawLine(color, Offset(x1, y1), Offset(x2, y2), width, StrokeCap.Round)
 
-private fun DrawScope.sun(x: Float, y: Float, k: Float) {
+/** behind = za chmura, ktora zaslania promienie z lewej i z dolu. */
+private fun DrawScope.sun(x: Float, y: Float, k: Float, behind: Boolean = false) {
     drawCircle(C.Yellow, 10f * k, Offset(x, y))
     for (i in 0 until 8) {
+        if (behind && i in 2..4) continue
         val a = Math.PI * i / 4
         val dx = cos(a).toFloat()
         val dy = sin(a).toFloat()

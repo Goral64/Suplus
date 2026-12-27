@@ -230,7 +230,7 @@ private fun WeatherCard(ui: UiState, actions: Actions) = Card("POGODA NA GÓRZE 
             name = ""
         }, Modifier.widthIn(max = 640.dp).fillMaxWidth().height(52.dp), if (c.region.isEmpty()) c.name else "${c.name} · ${c.region}", style = T.s16)
     }
-    val own = ui.channels.filter { it.func == 40 || it.func == 45 }
+    val own = ui.channels.filter { (it.func == 40 || it.func == 45) && (!it.child || it.id == s.outdoor) }
     if (own.isNotEmpty()) {
         Txt("Temperatura", T.s20)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
