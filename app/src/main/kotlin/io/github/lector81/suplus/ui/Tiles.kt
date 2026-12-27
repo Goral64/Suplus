@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -123,10 +124,10 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
                 for (v in chunk) key(v.id) {
                     Box(Modifier.weight(1f)) {
                         when (s) {
-                            Section.GATE -> GateTile(v, settings.gateConfirm, actions, env.ask)
+                            Section.GATE -> GateTile(v, cell >= 300, settings.gateConfirm, actions, env.ask)
                             Section.HVAC -> HvacTile(v, cell - 28, actions)
                             Section.SHUTTER -> if (window) ShutterTile(v, actions) else ShutterRow(v, actions)
-                            Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, env)
+                            Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, cell < 260, env)
                             Section.METER -> MeterTile(v)
                             Section.TEMP -> TempTile(v, env.now)
                             Section.SENSOR -> SensorRow(v, cell >= 300, env.now)
@@ -154,9 +155,9 @@ private fun KindIcon(v: ChannelView, color: Color, size: Int = 20) = Box(Modifie
 private fun stateOf(v: ChannelView) = if (!v.online) "offline" else v.state
 
 @Composable
-private fun GateTile(v: ChannelView, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox(if (v.gate == Gate.OPEN || v.gate == Gate.PARTIAL) colorOf(v.tone) else null) {
+private fun GateTile(v: ChannelView, roomy: Boolean, confirm: Boolean, actions: Actions, ask: (Question) -> Unit) = TileBox(if (v.gate == Gate.OPEN || v.gate == Gate.PARTIAL) colorOf(v.tone) else null) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.padding(top = 2.dp)) { KindIcon(v, if (v.online) colorOf(v.tone) else C.Mut) }
+        if (roomy) Box(Modifier.padding(top = 2.dp)) { KindIcon(v, if (v.online) colorOf(v.tone) else C.Mut) }
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
         if (v.battery != null) Box(Modifier.padding(top = 7.dp)) { BatteryIcon(v.battery) }
         val short = if (v.gate == Gate.PARTIAL) (if (v.func == 90) "uchylone" else "uchylona") else stateOf(v).lowercase()
@@ -207,7 +208,7 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions) = TileBox(wor
     Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WorkIcon(v.work)
         Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
-        BatteryIcon(v.battery)
+        if (!tight) BatteryIcon(v.battery)
         val mode = when (v.mode) {
             HvacMode.OFF -> "Włącz"
             HvacMode.PROGRAM -> "Program"
@@ -224,13 +225,16 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions) = TileBox(wor
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Txt(if (temp != null) fmt("%.1f°", temp) else set, if (tight) T.s36.copy(fontSize = 30.sp) else T.s36, color ?: if (v.online) C.Fg else C.Mut, lines = 1)
-            Txt(workText(v.work), T.s16, color ?: C.Mut, lines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(workText(v.work), T.s16, color ?: C.Mut, Modifier.weight(1f, fill = false), lines = 1)
+                if (tight) BatteryIcon(v.battery)
+            }
         }
         val button = if (tight) 42 else 50
         Btn({ step(-5) }, Modifier.size(button.dp), "−", label = "chłodniej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
         Column(Modifier.width(if (tight) 54.dp else 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (temp != null) Txt(set, if (tight) T.s20.copy(fontSize = 18.sp) else T.s24, if (active) C.Fg else C.Mut, lines = 1)
-            Txt(if (temp != null) "ustaw" else "", T.s16.copy(fontSize = 14.sp), C.Mut, lines = 1)
+            Txt(if (active) "ustaw" else "", T.s16.copy(fontSize = 14.sp), C.Mut, lines = 1)
         }
         Btn({ step(5) }, Modifier.size(button.dp), "+", label = "cieplej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
     }
@@ -258,7 +262,7 @@ private fun ShutterRow(v: ChannelView, actions: Actions) {
 /** Swiatlo, wlacznik albo zawor: maly wiersz lub duzy kafelek. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SwitchTile(v: ChannelView, big: Boolean, env: TileEnv) {
+private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEnv) {
     // w zaworach SUPLA wartosc niezerowa oznacza zamkniety, dlatego stan bierzemy ze zdarzenia, a nie z samej wartosci
     val on = v.online && v.event == Event.ON
     val alert = v.valve != ValveAlert.NONE
@@ -268,7 +272,7 @@ private fun SwitchTile(v: ChannelView, big: Boolean, env: TileEnv) {
         !v.online -> "offline"
         alert -> v.valve.text
         v.kind == Kind.VALVE -> v.state
-        on && level != null && level > 0 -> "Wł. $level%"
+        on && level != null && level > 0 -> if (tight && !big) "$level%" else "Wł. $level%"
         else -> if (on) "Wł." else "Wył."
     }
     val (color, back) = when {
@@ -287,7 +291,7 @@ private fun SwitchTile(v: ChannelView, big: Boolean, env: TileEnv) {
         .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = open) { env.actions.send(Op.HOLD, v.id) }
     val name = if (v.online) C.Fg else C.Mut
     val lampButton: @Composable () -> Unit = {
-        if (open != null) Btn(open, Modifier.size(36.dp), icon = Icons.Sliders, iconSize = 18, label = "ustaw światło: ${v.name}", bg = glow ?: C.Btn, fg = if (glow != null) C.Bg else C.Fg, shape = CircleShape, pad = PaddingValues(0.dp))
+        if (open != null) Btn(open, Modifier.size(36.dp), icon = Icons.Sliders, iconSize = 18, label = "ustaw światło: ${v.name}", bg = glow ?: C.Btn, fg = if (glow != null && glow.luminance() > 0.35f) C.Bg else C.Fg, shape = CircleShape, pad = PaddingValues(0.dp))
     }
     if (big) Column(base.height(104.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
