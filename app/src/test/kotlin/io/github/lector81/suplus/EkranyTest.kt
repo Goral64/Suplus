@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.lector81.suplus.core.Away
 import io.github.lector81.suplus.core.Battery
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
@@ -153,6 +154,7 @@ class EkranyTest {
         override fun readNotices() { sent += "przeczytane" }
         override fun clearNotices() { sent += "wyczysc" }
         override fun testNotice(kind: Int) { sent += "dzwiek $kind" }
+        override fun hideOffline(ids: Set<Int>) { sent += "offline ${ids.sorted()}" }
         override fun findCity(name: String) { sent += "miasto $name" }
         override fun allowAutostart() = Unit
         override fun listen() { sent += "listen" }
@@ -251,6 +253,46 @@ class EkranyTest {
     }
 
     @Test fun podpowiedzOdwroconego() { show(set { copy(inverted = setOf(1), favourites = emptyList()) }, Tab.PANEL, Page.CHANNELS); rule.onNodeWithText("Sprawdź, czy ten czujnik", substring = true).assertExists() }
+
+    // ---- kanaly offline ----
+    private val away = mapOf(22 to Away(at - 8 * 86_400_000L), 27 to Away(at), 28 to Away(at - 8 * 86_400_000L))
+
+    @Test
+    fun offlineUkryte() {
+        show(set { copy(hideOffline = 168) }.copy(away = away), Tab.CLIMATE)
+        rule.onNodeWithText("Piwnica").assertDoesNotExist()                      // 8 dni
+        rule.onNodeWithText("Garaż").assertExists()                              // kilka godzin
+    }
+
+    @Test
+    fun offlinePilnowane() {
+        show(set { copy(hideOffline = 0, warn = setOf(28)) }.copy(away = away), Tab.SENSORS)
+        rule.onNodeWithText("Okno – strych").assertExists()
+    }
+
+    @Test
+    fun offlineUstawienia() {
+        show(set { copy(hideOffline = 168) }.copy(away = away), Tab.PANEL, Page.DISPLAY)
+        rule.onNodeWithText("Teraz offline: 3, w tym ukryte: 2").performScrollTo()
+        shot("panel-offline")
+        rule.onNodeWithText("Cofnij ukrycie").assertDoesNotExist()
+        rule.onNodeWithText("Ukryj teraz wszystkie offline").performClick()
+        assertEquals(listOf("offline [27]"), sent)
+    }
+
+    @Test
+    fun offlineCofnij() {
+        show(state.copy(away = away + (27 to Away(at, put = true))), Tab.PANEL, Page.DISPLAY)
+        rule.onNodeWithText("Cofnij ukrycie").performScrollTo().performClick()
+        assertEquals(listOf("offline []"), sent)
+    }
+
+    @Test
+    fun offlineNaLiscie() {
+        show(set { copy(hideOffline = 168) }.copy(away = away), Tab.PANEL, Page.CHANNELS)
+        rule.onNode(hasSetTextAction()).performTextInput("piwnica")
+        rule.onNodeWithText("Offline co najmniej od 13.12, dlatego ukryty").assertExists()
+    }
 
     // ---- pilot ----
     private object Keys : InputModeManager {

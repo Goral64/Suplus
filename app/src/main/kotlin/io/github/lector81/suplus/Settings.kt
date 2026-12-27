@@ -23,6 +23,7 @@ data class Settings(
     val homeGroups: List<Int> = emptyList(),
     val order: List<Int> = emptyList(),                      // kolejnosc w zakladkach; pusta lista = z serwera
     val hidden: Set<Int> = emptySet(),
+    val hideOffline: Int = -1,                               // ukrywaj kanaly offline od tylu godzin; 0 = od razu, -1 = nigdy
     val inverted: Set<Int> = emptySet(),
     val outdoor: Int = 0,                                    // wlasny termometr zamiast temperatury z pogody
     val city: String = "",                                   // pogoda na gorze ekranu; puste = nic nie pobieraj
@@ -99,6 +100,7 @@ class SettingsStore(context: Context) : PinStore {
             putInt("back", s.homeAfter)
             putString("order", s.order.joinToString(","))
             putString("hid", s.hidden.joinToString(","))
+            putInt("hoff", s.hideOffline)
             putString("inv", s.inverted.joinToString(","))
             putInt("outd", s.outdoor)
             putString("city", s.city)
@@ -157,6 +159,11 @@ class SettingsStore(context: Context) : PinStore {
         get() = prefs.getString("nmem", "") ?: ""
         set(v) = prefs.edit { putString("nmem", v) }
 
+    /** Od kiedy kanaly sa offline (Offline.save). */
+    var offline: String
+        get() = prefs.getString("offline", "") ?: ""
+        set(v) = prefs.edit { putString("offline", v) }
+
     override fun get(host: String): String? = prefs.getString("pin:$host", null)
     override fun set(host: String, pin: String) = prefs.edit { putString("pin:$host", pin) }
     /** Panel ma sie otworzyc po podmianie na nowa wersje (jednorazowo). */
@@ -187,6 +194,7 @@ class SettingsStore(context: Context) : PinStore {
             homeAfter = prefs.getInt("back", d.homeAfter).coerceIn(0, 60),
             order = ids("order"),
             hidden = ids("hid").toSet(),
+            hideOffline = prefs.getInt("hoff", d.hideOffline).coerceIn(-1, 8760),
             inverted = ids("inv").toSet(),
             outdoor = prefs.getInt("outd", 0),
             city = prefs.getString("city", "") ?: "",
