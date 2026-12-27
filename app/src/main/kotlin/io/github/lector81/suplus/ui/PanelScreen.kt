@@ -228,12 +228,12 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
 
 @Composable
 private fun SideBar(tab: Tab, visible: Set<Tab>, rooms: List<Room>, room: Int, channels: List<ChannelView>, onTab: (Tab, Int) -> Unit) {
-    val high = if (visible.size + rooms.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
+    val high = if (visible.size + rooms.size > 10) 58 else if (visible.size + rooms.size > 8) 64 else 72              // komplet zakladek miesci sie bez przewijania
     Row(Modifier.width(96.dp).fillMaxHeight().background(C.Side)) {
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)))
             Spacer(Modifier.height(20.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 72) 6.dp else 8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (high < 64) 4.dp else if (high < 72) 6.dp else 8.dp)) {
                 for (t in Tab.entries) if (t != Tab.PANEL && t in visible) TabButton(t, t == tab, high) { onTab(t, 0) }
                 for (r in rooms) RoomButton(r, tab == Tab.ROOM && r.id == room, high, channels) { onTab(Tab.ROOM, r.id) }
             }

@@ -466,17 +466,17 @@ class EkranyTest {
         var ui by mutableStateOf(state.copy(settings = state.settings.copy(city = ""), cities = CitySearch.Found(listOf(City("Poznań", "Województwo wielkopolskie, Polska", 52.40692, 16.92993), City("Poznań", "Województwo lubelskie, Polska", 51.1, 22.3)))))
         val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
         rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
-        rule.onNodeWithText("Taras  ▾").performScrollTo()
+        rule.onNodeWithText("Taras").performScrollTo()
         shot("panel-pogoda")
         rule.onNodeWithText("Poznań · Województwo wielkopolskie, Polska").performClick()
         assertEquals("Poznań", ui.settings.city)
         assertEquals(52.41f, ui.settings.cityLat, 0.01f)
-        rule.onNodeWithText("Taras  ▾").performScrollTo().performClick()
+        rule.onNodeWithText("Taras").performScrollTo().performClick()
         rule.onNodeWithText("Piwnica · offline").assertIsDisplayed()
         shot("okno-termometru")
         rule.onNodeWithText("Z pogody · -1,2°").performClick()
         assertEquals(0, ui.settings.outdoor)
-        rule.onNodeWithText("Z pogody  ▾").assertExists()
+        rule.onNodeWithText("Z pogody").assertExists()
     }
 
     // ---- 0.5.0: sceny, grupy, wygaszacz ----
@@ -498,6 +498,7 @@ class EkranyTest {
     @Test
     fun grupy() {
         show(more, Tab.GROUPS)
+        rule.onNodeWithText("Grupy").assertIsDisplayed()                         // komplet zakladek bez przewijania
         shot("ekran-grupy")
         rule.onAllNodesWithText("Włącz").onFirst().performClick()
         assertEquals(listOf("grupa A 1 0"), sent)

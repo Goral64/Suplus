@@ -247,7 +247,8 @@ private fun WeatherCard(ui: UiState, actions: Actions, onPick: () -> Unit) = Car
     if (own.isNotEmpty()) {
         val now = own.firstOrNull { it.id == s.outdoor }
         Line("Temperatura", if (now == null) "" else now.temp?.let { "Teraz ${fmt("%.1f°", it)}" } ?: "Czujnik nie podaje odczytu, na razie widać temperaturę z pogody.") {
-            Btn(onPick, Modifier.height(48.dp).widthIn(max = 420.dp), (now?.name ?: "Z pogody") + "  ▾", style = T.s16, pad = PaddingValues(horizontal = 18.dp), label = "wybierz termometr")
+            Btn(onPick, Modifier.height(48.dp).widthIn(max = 420.dp), now?.name ?: "Z pogody", style = T.s16, pad = PaddingValues(horizontal = 18.dp), label = "wybierz termometr")
+            Btn(onPick, Modifier.size(48.dp), icon = Icons.Down, label = "lista termometrów")
         }
         Txt("Własny termometr z SUPLA zastępuje tylko temperaturę. Opis i ikona zostają z pogody.", T.s16, C.Mut)
     }
