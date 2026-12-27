@@ -118,7 +118,7 @@ class EkranyTest {
         SuplaChannel(22, 40, false, caption = "Piwnica", battery = Battery(8, false)),
         SuplaChannel(23, 520, true, value = 12.638.toRawBits(), caption = "Bateria skrzynki", units = Units("", " V", 2)),
         SuplaChannel(24, 330, true, value = 123_456, caption = "Woda"),
-        SuplaChannel(39, 320, true, value = 2_418_310, caption = "Gaz"), SuplaChannel(40, 340, false, caption = "Ciepło"),
+        SuplaChannel(39, 320, true, value = 2_418_310, caption = "Gaz"), SuplaChannel(40, 340, true, value = 14_820, caption = "Ciepło"),
         SuplaChannel(25, 420, true, value = hvac(2400, 9), caption = "Klimatyzacja"),
         SuplaChannel(26, 420, true, value = 1L shl 8, caption = "Łazienka"),
         SuplaChannel(27, 420, false, caption = "Garaż"),
@@ -665,7 +665,8 @@ class EkranyTest {
     // ---- 0.5.4 ----
     @Test
     fun licznikiWZakladceCzujniki() {
-        show(state.copy(channels = viewsOf(raw, emptySet(), mapOf(40 to Reading(14_820, at)))), Tab.SENSORS)
+        show(state.copy(channels = viewsOf(raw.map { if (it.id == 40) it.copy(online = false, value = 0) else it }, emptySet(), mapOf(40 to Reading(14_820, at)))), Tab.SENSORS)
+        rule.onNodeWithText("14,820").assertIsDisplayed()                         // licznik milczy: ostatni odczyt
         rule.onNodeWithText("WODA, GAZ I CIEPŁO").assertIsDisplayed()
         rule.onNodeWithText("123,456 m³").assertIsDisplayed()
         rule.onNodeWithText("Pobrana 9876,54 kWh").assertExists()
