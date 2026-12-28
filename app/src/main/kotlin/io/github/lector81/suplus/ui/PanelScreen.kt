@@ -139,7 +139,7 @@ interface Actions {
     fun runVoice(commands: List<VoiceCommand>)
     fun checkUpdate()
     fun installUpdate()
-    fun allowAutostart()
+    fun withOverlay(f: (Settings) -> Settings)             // zmiana dopiero po zgodzie na wyswietlanie nad innymi aplikacjami
     fun findCity(name: String)
     fun testSpeech()
     fun speechSettings()

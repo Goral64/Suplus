@@ -74,6 +74,7 @@ data class Settings(
     val fineStep: Boolean = false,                           // termostat: przyciski zmieniaja o 0,1 zamiast 0,5 stopnia
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
+    val reopen: Boolean = true,                              // otworz panel po aktualizacji
 
     val bigTiles: Boolean = false,                           // swiatla, wlaczniki i zawory: duze kafelki
     val byLocation: Boolean = false,                         // zakladki wedlug lokalizacji z SUPLA zamiast rodzaju
@@ -166,6 +167,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("fine", s.fineStep)
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
+            putBoolean("openupd", s.reopen)
             putBoolean("swin", s.shutterWindow)
             putBoolean("swhome", s.shutterHome)
             putBoolean("big", s.bigTiles)
@@ -277,6 +279,7 @@ class SettingsStore(context: Context) : PinStore {
             fineStep = prefs.getBoolean("fine", d.fineStep),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
+            reopen = prefs.getBoolean("openupd", d.reopen),
             shutterHome = prefs.getBoolean("swhome", d.shutterHome),
             shutterWindow = prefs.getBoolean("swin", d.shutterWindow),
             bigTiles = prefs.getBoolean("big", d.bigTiles),
