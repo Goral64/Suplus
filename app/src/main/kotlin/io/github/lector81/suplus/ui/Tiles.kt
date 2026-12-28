@@ -429,7 +429,7 @@ private fun MediaTile(v: ChannelView, now: LocalDateTime) = TileBox {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         KindIcon(v, if (v.online) color else C.Mut, 22)
-        Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+        Txt(v.name, T.s20, modifier = Modifier.weight(1f), lines = 2)
         BatteryIcon(v.battery, percent = true)
         if (!v.online) Chip("offline", C.Mut)
     }

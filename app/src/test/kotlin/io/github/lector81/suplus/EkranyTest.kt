@@ -605,6 +605,18 @@ class EkranyTest {
     }
 
     @Test
+    fun glosScena() {
+        val text = "uruchom scenę dobranoc"
+        show(state.copy(voice = VoiceState.Reply(text, VoiceParser(views, scenes = listOf(Scene(1, "Dobranoc"))).parse(text))))
+        shot("glos-scena")
+        assertEquals(emptyList<String>(), sent)
+        rule.onNodeWithText("Tak").performClick()
+        assertEquals(listOf("A 1 0"), sent)
+    }
+
+    @Test fun glosOffline() { val t = "zapal światło na podjeździe"; show(state.copy(voice = VoiceState.Reply(t, VoiceParser(viewsOf(raw.map { it.copy(online = false) }, emptySet())).parse(t)))); shot("glos-offline") }
+
+    @Test
     fun glosWybor() {
         val text = "podnieś roletę"
         show(state.copy(voice = VoiceState.Reply(text, VoiceParser(views).parse(text))))
