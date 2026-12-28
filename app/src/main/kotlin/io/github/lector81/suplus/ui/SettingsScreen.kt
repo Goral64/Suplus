@@ -157,6 +157,7 @@ private fun StatusPage(ui: UiState, actions: Actions) {
         Txt("Serwer: ${ui.settings.server.ifEmpty { "nie ustawiono" }}", T.s20)
         Txt("Kanały: ${ui.channels.size}", T.s20)
         Txt("Wersja: ${ui.version}", T.s20)
+        ui.battery?.let { Txt("Bateria tabletu: ${it.level}%" + (if (it.plugged) ", ładuje się" else "") + if (it.guard.isEmpty()) "" else ". ${it.guard}", T.s20) }
         if (ui.lastExit.isNotEmpty()) Txt("Ostatnie zamknięcie: ${ui.lastExit}", T.s20)
     }
     Card("AKTUALIZACJA") {
@@ -234,6 +235,10 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         }
         Switch("Pytaj przed otwarciem bramy", s.gateConfirm, "Dotyczy też furtek, drzwi i impulsu.") { v -> actions.change { it.copy(gateConfirm = v) } }
     }
+    if (ui.battery != null) ChargeCard(ui, actions)
+    Card("TERMOSTATY") {
+        Choice("Przyciski − i +", "O ile zmieniają temperaturę. Głowica musi przyjmować ustawienia co 0,1°.", "co 0,5°", "co 0,1°", s.fineStep) { v -> actions.change { it.copy(fineStep = v) } }
+    }
     Card("ROLETY") {
         Txt("Wygląd sterowania", T.s20)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -252,6 +257,33 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         if (s.soundOn) Percent("Głośność", s.volume, hint = "Względem głośności alarmów w tablecie.") { v ->
             actions.change { it.copy(volume = v) }
             actions.testSound()
+        }
+    }
+}
+
+/** Tylko gniazdka, ktore umieja wylaczyc sie na czas: dzieki temu prad wroci nawet wtedy, gdy panel przestanie dzialac. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChargeCard(ui: UiState, actions: Actions) = Card("OCHRONA BATERII TABLETU · EKSPERYMENTALNA") {
+    val s = ui.settings
+    val sockets = ui.channels.filter { it.timer && (it.func == 130 || it.func == 140) }
+    Txt("Gniazdko z ładowarką tabletu", T.s20)
+    if (sockets.isEmpty() && s.chargeSocket == 0) Txt("Potrzebne jest gniazdko SUPLA, które umie wyłączyć się na czas. Na tym koncie takiego nie widać.", T.s16, C.Mut)
+    else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Option("Wyłączona", s.chargeSocket == 0) { actions.change { it.copy(chargeSocket = 0) } }
+            for (v in sockets) Option(v.name, s.chargeSocket == v.id) { actions.change { it.copy(chargeSocket = v.id) } }
+        }
+        if (s.chargeSocket != 0) {
+            Stepper("Włącz ładowanie przy", "${s.chargeLow}%",
+                less = { actions.change { it.copy(chargeLow = (it.chargeLow - 5).coerceAtLeast(20)) } },
+                more = { actions.change { it.copy(chargeLow = (it.chargeLow + 5).coerceAtMost(it.chargeHigh - 10)) } })
+            Stepper("Zakończ ładowanie przy", "${s.chargeHigh}%",
+                less = { actions.change { it.copy(chargeHigh = (it.chargeHigh - 5).coerceAtLeast(it.chargeLow + 10)) } },
+                more = { actions.change { it.copy(chargeHigh = (it.chargeHigh + 5).coerceAtMost(95)) } })
+            ui.battery?.let { Txt("Teraz: ${it.level}%. ${it.guard}", T.s16, C.Mut) }
+            Txt("Suplus wyłącza gniazdko najwyżej na godzinę i odnawia to, gdy jest na ekranie. Bez niego gniazdko włączy się samo.", T.s16, C.Mut)
+            Txt("Ustaw w gniazdku włączanie po zaniku prądu i nie podłączaj do niego niczego poza ładowarką.", T.s16, C.Orange)
         }
     }
 }
@@ -471,7 +503,7 @@ private fun SpeechLine(ui: UiState, actions: Actions) = if (ui.speech == SpeechS
 @Composable
 private fun NoticeTypes(ui: UiState, actions: Actions) {
     val s = ui.settings
-    val types = remember(ui.channels) { ui.channels.filter { it.func != 0 && (!it.child || it.func == 1000) }.groupBy { noticeType(it.func) } }
+    val types = remember(ui.channels) { ui.channels.filter { it.func != 0 && (!it.child || it.watchable || it.func == 1000) }.groupBy { noticeType(it.func) } }
     Txt("Powiadamiaj o zmianach", T.s20)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (t in NoticeType.entries) types[t]?.let { list ->
@@ -548,7 +580,7 @@ private fun ChannelsPage(ui: UiState, actions: Actions) {
     // te same grupy co na ekranie: rodzaj urzadzenia albo lokalizacja i rodzaj
     val groups = remember(ui.channels, s.order, s.byLocation) {
         val rooms = ui.channels.mapNotNull { it.room?.id }.distinct()
-        ordered(ui.channels, s.order).filter { it.func != 0 && !it.child }.groupBy { groupOf(it, s.byLocation) }
+        ordered(ui.channels, s.order).filter { it.func != 0 && (!it.child || it.watchable) }.groupBy { groupOf(it, s.byLocation) }
             .toList().sortedWith(compareBy({ rooms.indexOf(it.first.first) }, { it.first.second }))
     }
     var query by rememberSaveable { mutableStateOf("") }
@@ -600,7 +632,7 @@ private fun ChannelsPage(ui: UiState, actions: Actions) {
                 val room = list[0].room?.name?.takeIf { s.byLocation }
                 Txt(if (room != null) "${room.uppercase()} · ${group.second.title}" else group.second.title, T.s16, C.Mut, Modifier.padding(start = 16.dp, top = 8.dp), lines = 1)
             }
-            itemsIndexed(list, key = { _, v -> v.id }) { i, v -> ChannelOptions(v, ui, actions, !searching && i > 0, !searching && i < list.size - 1) }
+            itemsIndexed(list, key = { _, v -> v.id }) { i, v -> ChannelOptions(v, ui, actions, !searching && !v.child && i > 0, !searching && !v.child && i < list.size - 1) }
         }
         if (searching && hits == 0) item { Txt("Nic nie pasuje do „${query.trim()}”.", T.s20, C.Mut, Modifier.padding(20.dp)) }
         if (groups.isEmpty()) item { Txt("Kanały pojawią się po połączeniu z SUPLA.", T.s20, C.Mut, Modifier.padding(20.dp)) }
@@ -641,10 +673,10 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions, up: Bo
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fun flip(set: Set<Int>) = if (v.id in set) set - v.id else set + v.id
-            Option("Ekran główny", v.id in s.favourites) {
+            if (!v.child) Option("Ekran główny", v.id in s.favourites) {
                 actions.change { it.copy(favourites = if (v.id in it.favourites) it.favourites - v.id else it.favourites + v.id) }
             }
-            Option("Ukryj", v.id in s.hidden) { actions.change { it.copy(hidden = flip(it.hidden)) } }
+            if (!v.child) Option("Ukryj", v.id in s.hidden) { actions.change { it.copy(hidden = flip(it.hidden)) } }
             if (canWarn(v.func)) Option("Ostrzegaj", v.id in s.warn) { actions.change { it.copy(warn = flip(it.warn)) } }
             if (canNotify(v.func)) Option("Powiadamiaj", s.notifies(v.id, v.func)) { actions.change { it.copy(notifyFlip = flip(it.notifyFlip)) } }
             if (hasLimit(v.func)) Option("Powiadamiaj", v.id in s.limits) {
@@ -656,6 +688,7 @@ private fun ChannelOptions(v: ChannelView, ui: UiState, actions: Actions, up: Bo
                 actions.change { it.copy(outdoor = if (it.outdoor == v.id) 0 else v.id) }
             }
         }
+        if (v.child && v.owner != null) Txt("Przypisany do: ${v.owner}. Widać go na tamtym kafelku.", T.s16, C.Mut)
         s.limits[v.id]?.let { l ->
             fun set(n: Limit) = actions.change { it.copy(limits = it.limits + (v.id to n)) }
             if (isMeasure(v.func)) {

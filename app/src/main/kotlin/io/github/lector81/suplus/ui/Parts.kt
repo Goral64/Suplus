@@ -40,6 +40,8 @@ import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.Part
 import io.github.lector81.suplus.core.PartRole
 import io.github.lector81.suplus.core.fmt
+import io.github.lector81.suplus.core.phaseText
+import io.github.lector81.suplus.core.powerText
 
 /** Szary = spokoj, kolor = pracuje, jest otwarte albo alarmuje. */
 private fun partColor(p: Part): Color = when {
@@ -142,6 +144,21 @@ internal fun PartsBox(v: ChannelView, close: () -> Unit) = Shade(close) {
     ) {
         Txt(v.name, T.s24, lines = 2)
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (v.counter != null) {
+                val m = v.meter
+                Value("Stan licznika", v.counter)
+                m?.power?.let { Value("Moc", powerText(it)) }
+                val one = m?.phases?.singleOrNull()
+                if (one != null) {
+                    one.volts?.let { Value("Napięcie", fmt("%.0f V", it)) }
+                    one.amps?.let { Value("Natężenie", fmt("%.2f A", it)) }
+                } else for (p in m?.phases ?: emptyList()) Value("Faza L${p.number}", phaseText(p, true))
+                val given = m?.given
+                if (given != null && given > 0) {
+                    m.taken?.let { Value("Energia pobrana", fmt("%.2f kWh", it)) }
+                    Value("Energia oddana", fmt("%.2f kWh", given))
+                }
+            }
             for (p in v.parts) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 PartIcon(p, 24)
                 Column(Modifier.weight(1f)) {
@@ -154,6 +171,12 @@ internal fun PartsBox(v: ChannelView, close: () -> Unit) = Shade(close) {
         }
         Btn(close, Modifier.fillMaxWidth().height(60.dp), "Zamknij", style = T.s24)
     }
+}
+
+@Composable
+private fun Value(name: String, value: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Txt(name, T.s20, C.Mut, Modifier.weight(1f), lines = 1)
+    Txt(value, T.s20, lines = 1)
 }
 
 private fun describe(p: Part): String = when (p.role) {

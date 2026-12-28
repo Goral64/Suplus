@@ -36,6 +36,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Constraints
+import io.github.lector81.suplus.core.HvacWork
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.Settings
@@ -55,6 +59,7 @@ import io.github.lector81.suplus.core.isPower
 import io.github.lector81.suplus.core.phaseText
 import io.github.lector81.suplus.core.powerText
 import io.github.lector81.suplus.core.sectionOf
+import io.github.lector81.suplus.core.counterTexts
 import io.github.lector81.suplus.core.stepSetpoint
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -128,7 +133,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
                     Box(Modifier.weight(1f)) {
                         when (s) {
                             Section.GATE -> GateTile(v, cell >= 300, settings.gateConfirm, actions, env.ask, env.details)
-                            Section.HVAC -> HvacTile(v, cell - 28, actions, env.details) { env.mode(v.id) }
+                            Section.HVAC -> HvacTile(v, cell - 28, actions, env.details, if (settings.fineStep) 1 else 5) { env.mode(v.id) }
                             Section.SHUTTER -> if (window) ShutterTile(v, actions, env.details) else ShutterRow(v, actions, env.details)
                             Section.SWITCH, Section.POWER, Section.VALVE -> SwitchTile(v, big, cell < 260, env)
                             Section.METER -> MeterTile(v)
@@ -192,7 +197,7 @@ private fun GateTile(v: ChannelView, roomy: Boolean, confirm: Boolean, actions: 
 }
 
 @Composable
-private fun HvacTile(v: ChannelView, width: Int, actions: Actions, details: (Int) -> Unit = {}, onMode: () -> Unit) = TileBox(workColor(v.work)) {
+private fun HvacTile(v: ChannelView, width: Int, actions: Actions, details: (Int) -> Unit = {}, by: Int = 5, onMode: () -> Unit) = TileBox(workColor(v.work)) {
     // zmiany z przyciskow zbieramy przez chwile i wysylamy raz; na ekranie widac je od razu
     var wanted by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(wanted) {
@@ -233,17 +238,19 @@ private fun HvacTile(v: ChannelView, width: Int, actions: Actions, details: (Int
         Column(Modifier.weight(1f)) {
             Txt(if (temp != null) fmt("%.1f°", temp) else set, if (tight) T.s36.copy(fontSize = 30.sp) else T.s36, color ?: if (v.online) C.Fg else C.Mut, lines = 1)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt(workText(v.work), T.s16, color ?: C.Mut, Modifier.weight(1f, fill = false), lines = 1)
+                val percent = v.opening?.takeIf { v.work == HvacWork.HEATING || v.work == HvacWork.COOLING }
+                val work = if (percent == null) workText(v.work) else if (tight && v.battery != null) "$percent%" else "${workText(v.work)} $percent%"
+                Txt(work, T.s16, color ?: C.Mut, Modifier.weight(1f, fill = false), lines = 1)
                 if (tight) BatteryIcon(v.battery)
             }
         }
         val button = if (tight) 42 else 50
-        Btn({ step(-5) }, Modifier.size(button.dp), "−", label = "chłodniej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
+        Btn({ step(-by) }, Modifier.size(button.dp), "−", label = "chłodniej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
         Column(Modifier.width(if (tight) 54.dp else 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (temp != null) Txt(set, if (tight) T.s20.copy(fontSize = 18.sp) else T.s24, if (active) C.Fg else C.Mut, lines = 1)
             Txt(if (active) "ustaw" else "", T.s16.copy(fontSize = 14.sp), C.Mut, lines = 1)
         }
-        Btn({ step(5) }, Modifier.size(button.dp), "+", label = "cieplej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
+        Btn({ step(by) }, Modifier.size(button.dp), "+", label = "cieplej", style = T.s24, shape = CircleShape, enabled = active, pad = PaddingValues(0.dp))
     }
     PartLine(v, width, details)
 }
@@ -277,13 +284,12 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
     val alert = v.valve != ValveAlert.NONE
     val light = v.light
     val level = v.level
-    val power = if (on && v.kind == Kind.SWITCH) v.meter?.power?.let { powerText(it) } else null   // z przypisanego licznika
+    val counter = counterTexts(v)                            // z przypisanego licznika
     val text = when {
         !v.online -> "offline"
         alert -> v.valve.text
         v.kind == Kind.VALVE -> v.state
         on && level != null && level > 0 -> if (tight && !big) "$level%" else "Wł. $level%"
-        power != null -> if (big || !tight) "Wł. $power" else power
         else -> if (on) "Wł." else "Wył."
     }
     val (color, back) = when {
@@ -297,9 +303,10 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
     val rgb = light?.color
     val glow = if (rgb != null && (light.glow ?: 0) > 0 && rgb != 0) Color(0xFF000000 or rgb.toLong()) else null
     val open = if (light != null) ({ env.lamp(v.id) }) else null
+    val hold = open ?: if (v.counter != null || v.parts.isNotEmpty()) ({ env.details(v.id) }) else null
     val shape = RoundedCornerShape((if (big) 16 else 12).dp)
     val base = Modifier.fillMaxWidth().ring(shape).clip(shape).background(back).frame(color, if (big) 16 else 12)
-        .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = open) {
+        .combinedClickable(enabled = v.online, role = Role.Button, onLongClick = hold) {
             val warning = if (on) "" else valveWarning(v.valve)
             if (warning.isEmpty()) env.actions.send(Op.HOLD, v.id)
             else env.ask(Question("Otworzyć: ${v.name}?", warning, "Otwórz") { env.actions.send(Op.A, v.id, 1) })
@@ -315,7 +322,8 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
             Txt(v.name, T.s16, name, Modifier.weight(1f), lines = 1)
             BatteryIcon(v.battery)
         }
-        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (counter.isNotEmpty()) Fitting(counter)
+        Row(Modifier.height(if (counter.isEmpty()) 36.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(text, if (alert) T.s20 else T.s24, color ?: C.Mut, Modifier.weight(1f), lines = 1)
             PartIcons(v, env.details)
             lampButton()
@@ -326,11 +334,31 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
         Column(Modifier.weight(1f)) {
             Txt(v.name, T.s16, name, lines = 1)
             if (flood.isNotEmpty()) Txt(if (flood.contains("zalan", ignoreCase = true)) flood else "Zalanie: $flood", T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Red, lines = 1)
+            else if (counter.isNotEmpty()) Fitting(counter)
         }
         PartIcons(v, env.details)
         BatteryIcon(v.battery)
         Txt(text, T.s16, color ?: name, lines = 1)
         lampButton()
+    }
+}
+
+/** Tyle wartosci, ile miesci sie w jednej linii, od najwazniejszej. Pierwsza jest zawsze. */
+@Composable
+private fun Fitting(texts: List<String>) = Layout(
+    { texts.forEachIndexed { i, t -> Txt(if (i == 0) t else " · $t", T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1) } }, Modifier.fillMaxWidth(),
+) { items, c ->
+    val shown = ArrayList<Placeable>()
+    var x = 0
+    for ((i, m) in items.withIndex()) {
+        val p = m.measure(Constraints(maxWidth = if (i == 0) c.maxWidth else Constraints.Infinity))
+        if (i > 0 && x + p.width > c.maxWidth) break
+        shown += p
+        x += p.width
+    }
+    layout(maxOf(x, c.minWidth), shown.maxOf { it.height }) {
+        var at = 0
+        for (p in shown) { p.placeRelative(at, 0); at += p.width }
     }
 }
 
