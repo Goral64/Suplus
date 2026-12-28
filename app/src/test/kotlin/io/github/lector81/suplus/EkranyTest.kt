@@ -743,7 +743,7 @@ class EkranyTest {
         shot("ekran-grupy")
         rule.onAllNodesWithText("Włącz").onFirst().performClick()
         assertEquals(listOf("grupa A 1 0"), sent)
-        rule.onNodeWithText("Bramy").performClick()
+        rule.onAllNodesWithText("Bramy").onLast().performClick()
         assertEquals(1, sent.size)
         rule.onNodeWithText("Impuls do wszystkich").performClick()
         assertEquals("grupa HOLD 4 0", sent.last())
@@ -770,11 +770,11 @@ class EkranyTest {
     @Test
     fun grupaBram() {
         show(gates, Tab.GROUPS)
-        rule.onNodeWithText("Bramy").performClick()
+        rule.onAllNodesWithText("Bramy").onLast().performClick()
         shot("okno-grupy-bram")
         rule.onNodeWithText("Zamknij otwarte (1)").performClick()
         assertEquals(listOf("B 60 0"), sent)
-        rule.onNodeWithText("Bramy").performClick()
+        rule.onAllNodesWithText("Bramy").onLast().performClick()
         rule.onNodeWithText("Otwórz zamknięte (1)").performClick()
         assertEquals("A 1 0", sent.last())
         rule.onNodeWithText("Furtki").performClick()
@@ -1114,7 +1114,7 @@ class EkranyTest {
         rule.onAllNodesWithContentDescription("niżej w zakładce").onFirst().performClick()   // Brama wjazdowa pod Furtke
         rule.onNodeWithText("Przywróć kolejność z SUPLA").assertIsDisplayed()
         shot("panel-kolejnosc")
-        rule.onNodeWithText("Bramy").performClick()
+        rule.onAllNodesWithText("Bramy").onLast().performClick()
         val gate = rule.onNodeWithText("Brama wjazdowa").fetchSemanticsNode().positionInRoot
         val door = rule.onNodeWithText("Furtka").fetchSemanticsNode().positionInRoot
         assertEquals(true, door.y < gate.y || door.x < gate.x)

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lector81.suplus.core.Ask
 import io.github.lector81.suplus.core.Asks
 import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.Event
 import io.github.lector81.suplus.core.Gate
 import io.github.lector81.suplus.core.GroupView
 import io.github.lector81.suplus.core.Kind
@@ -52,7 +53,7 @@ class Asking(val direct: Actions, private val ui: UiState, private val ask: (Que
 
     private fun question(v: ChannelView, op: Op, param: Int): Question {
         // przelacznik zamieniamy na konkretne polecenie: stan moze sie zmienic, zanim ktos potwierdzi
-        val real = if (op != Op.HOLD || v.kind == Kind.GATE) op else if (v.kind == Kind.SWITCH) (if (v.on) Op.B else Op.A) else if (v.kind == Kind.VALVE && v.on) Op.B else Op.A
+        val real = if (op != Op.HOLD || v.kind == Kind.GATE) op else if (v.kind == Kind.SWITCH) (if (v.on) Op.B else Op.A) else if (v.event == Event.ON) Op.B else Op.A       // w zaworze wartosc niezerowa oznacza zamkniety, wiec decyduje zdarzenie
         val opens = v.kind == Kind.GATE || v.kind == Kind.LOCK || v.kind == Kind.VALVE || v.kind == Kind.SHUTTER
         val yes = when (real) {
             Op.A -> if (opens) "Otwórz" else "Włącz"
