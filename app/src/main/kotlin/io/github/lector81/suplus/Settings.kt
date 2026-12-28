@@ -3,6 +3,8 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.Ask
+import io.github.lector81.suplus.core.Asks
 import io.github.lector81.suplus.core.ChannelView
 import io.github.lector81.suplus.core.DEFAULT_NOTICES
 import io.github.lector81.suplus.core.Limit
@@ -36,7 +38,7 @@ data class Settings(
     val city: String = "",                                   // pogoda na gorze ekranu; puste = nic nie pobieraj
     val cityLat: Float = 0f,
     val cityLon: Float = 0f,
-    val gateConfirm: Boolean = true,
+    val asks: Asks = Asks(),                                 // o co pytac przed wykonaniem
 
     // ostrzezenie o otwarciu
     val warn: Set<Int> = emptySet(),
@@ -74,6 +76,7 @@ data class Settings(
     val fineStep: Boolean = false,                           // termostat: przyciski zmieniaja o 0,1 zamiast 0,5 stopnia
     val fullscreen: Boolean = true,
     val autostart: Boolean = false,
+    val reopen: Boolean = true,                              // otworz panel po aktualizacji
 
     val bigTiles: Boolean = false,                           // swiatla, wlaczniki i zawory: duze kafelki
     val byLocation: Boolean = false,                         // zakladki wedlug lokalizacji z SUPLA zamiast rodzaju
@@ -82,7 +85,6 @@ data class Settings(
 
     val voice: Boolean = true,                               // ikona mikrofonu
     val wakeWord: Boolean = false,                           // nasluch hasla "OK Supla"
-    val sceneAsk: Boolean = true,                            // pytaj przed uruchomieniem sceny glosem
     val voiceInfo: Boolean = false,                          // pokazano juz informacje o rozpoznawaniu mowy
     val checkUpdates: Boolean = true,
 ) {
@@ -134,7 +136,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("city", s.city)
             putFloat("clat", s.cityLat)
             putFloat("clon", s.cityLon)
-            putBoolean("gconf", s.gateConfirm)
+            putString("asks", s.asks.save())
             putString("warn", s.warn.joinToString(","))
             putInt("wmin", s.warnMin)
             putInt("wsnd", s.warnSound)
@@ -166,6 +168,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("fine", s.fineStep)
             putBoolean("full", s.fullscreen)
             putBoolean("auto", s.autostart)
+            putBoolean("openupd", s.reopen)
             putBoolean("swin", s.shutterWindow)
             putBoolean("swhome", s.shutterHome)
             putBoolean("big", s.bigTiles)
@@ -173,7 +176,6 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("voice", s.voice)
             putBoolean("wake", s.wakeWord)
             putBoolean("vinfo", s.voiceInfo)
-            putBoolean("scask", s.sceneAsk)
             putBoolean("upd", s.checkUpdates)
         }
         state.value = s
@@ -241,7 +243,9 @@ class SettingsStore(context: Context) : PinStore {
             city = prefs.getString("city", "") ?: "",
             cityLat = prefs.getFloat("clat", 0f),
             cityLon = prefs.getFloat("clon", 0f),
-            gateConfirm = prefs.getBoolean("gconf", d.gateConfirm),
+            asks = prefs.getString("asks", null)?.let(Asks::load)
+                // do 0.5.10 byly tylko dwa przelaczniki
+                ?: Asks(if (prefs.getBoolean("gconf", true)) emptySet() else setOf(Ask.GATE, Ask.LOCK), if (prefs.getBoolean("scask", true)) emptySet() else setOf(Ask.SCENE)),
             warn = ids("warn").toSet(),
             warnMin = prefs.getInt("wmin", d.warnMin).coerceIn(1, 120),
             warnSound = prefs.getInt("wsnd", d.warnSound).coerceIn(0, 2),
@@ -277,6 +281,7 @@ class SettingsStore(context: Context) : PinStore {
             fineStep = prefs.getBoolean("fine", d.fineStep),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
             autostart = prefs.getBoolean("auto", d.autostart),
+            reopen = prefs.getBoolean("openupd", d.reopen),
             shutterHome = prefs.getBoolean("swhome", d.shutterHome),
             shutterWindow = prefs.getBoolean("swin", d.shutterWindow),
             bigTiles = prefs.getBoolean("big", d.bigTiles),
@@ -284,7 +289,6 @@ class SettingsStore(context: Context) : PinStore {
             voice = prefs.getBoolean("voice", d.voice),
             wakeWord = prefs.getBoolean("wake", d.wakeWord),
             voiceInfo = prefs.getBoolean("vinfo", d.voiceInfo),
-            sceneAsk = prefs.getBoolean("scask", d.sceneAsk),
             checkUpdates = prefs.getBoolean("upd", d.checkUpdates),
         )
     }
