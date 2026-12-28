@@ -316,6 +316,11 @@ class EkranyTest {
 
     @Test fun mocGniazdkaDuze() { show(big.copy(channels = viewsOf(raw.map { if (it.id == 19) it.copy(meterId = 36) else it }, emptySet())), Tab.POWER); rule.onNodeWithText("123,45 kWh").assertIsDisplayed(); shot("ekran-moc-gniazdka-duze") }
 
+    /** Zadzialal czujnik zalania i ruchu, okno jest otwarte. */
+    private val alarms = viewsOf(raw.map { if (it.id == 10 || it.id == 11) it.copy(value = 1) else it }, emptySet(), mapOf(22 to Reading(8.5.toRawBits(), at)))
+    @Test fun czujnikiKafelki() { show(state.copy(channels = alarms), Tab.SENSORS); shot("ekran-czujniki-kafelki") }
+    @Test fun czujnikiGlowny() { show(state.copy(channels = alarms)); shot("ekran-czujniki-glowny") }
+
     @Test
     fun ochronaBaterii() {
         val ui = set { copy(chargeSocket = 19) }.copy(battery = TabletBattery(63, true, "Ładowanie do 80%."))

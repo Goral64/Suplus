@@ -1,7 +1,8 @@
 # Co się zmieniło
 
 ## 0.5.9
-- **Gniazdko z licznikiem w jednym miejscu:** na kafelku stan licznika, a gdy jest miejsce, także moc, napięcie i natężenie. Przytrzymaj kafelek, aby zobaczyć wszystkie wartości.
+- **Gniazdko z licznikiem w jednym miejscu:** na kafelku stan licznika, moc, napięcie i natężenie, a gdy się nie mieszczą, sam stan licznika. Przytrzymaj kafelek, aby zobaczyć wszystkie wartości.
+- **Czujniki mają własne kafelki**, jak inne kanały. Kolorowa ramka pokazuje, że czujnik zadziałał: zalanie na czerwono, otwarcie i ruch na pomarańczowo.
 - **Ochrona baterii tabletu (eksperymentalna):** Suplus włącza i wyłącza ładowanie przez gniazdko SUPLA, domyślnie między 40% a 80% (Panel → Ekran i dźwięk).
   Gniazdko jest wyłączane tylko na czas, więc gdy aplikacja przestanie działać, ładowanie wróci samo. Potrzebne jest gniazdko, które to potrafi.
 - **Czujniki przypisane do termostatu**, rolety lub zaworu są znowu w Panel → Kanały i mogą ostrzegać oraz powiadamiać.

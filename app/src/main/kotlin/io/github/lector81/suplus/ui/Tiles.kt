@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import io.github.lector81.suplus.core.HvacWork
 import androidx.compose.ui.unit.dp
@@ -126,7 +125,7 @@ private fun SectionCard(s: Section, list: List<ChannelView>, inner: Int, env: Ti
         val big = settings.bigTiles && (s == Section.SWITCH || s == Section.POWER || s == Section.VALVE)
         val columns = if (big) (inner / 200).coerceIn(1, 6) else if (window) (inner / 230).coerceIn(1, 5) else if (s == Section.SHUTTER) (if (inner >= 1000) 2 else 1) else if (inner >= 1000) 3 else if (inner >= 480) 2 else 1
         val cell = (inner - (columns - 1) * 12) / columns
-        val gap = if (s == Section.SENSOR) 0 else if (s in SMALL || s == Section.SHUTTER && !window) 10 else 12
+        val gap = if (s in SMALL || s == Section.SHUTTER && !window) 10 else 12
         Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
             for (chunk in list.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (v in chunk) key(v.id) {
@@ -343,19 +342,14 @@ private fun SwitchTile(v: ChannelView, big: Boolean, tight: Boolean, env: TileEn
     }
 }
 
-/** Tyle wartosci, ile miesci sie w jednej linii, od najwazniejszej. Pierwsza jest zawsze. */
+/** Wszystkie wartosci w jednej linii, a gdy sie nie mieszcza, tylko pierwsza. */
 @Composable
 private fun Fitting(texts: List<String>) = Layout(
     { texts.forEachIndexed { i, t -> Txt(if (i == 0) t else " · $t", T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1) } }, Modifier.fillMaxWidth(),
 ) { items, c ->
-    val shown = ArrayList<Placeable>()
-    var x = 0
-    for ((i, m) in items.withIndex()) {
-        val p = m.measure(Constraints(maxWidth = if (i == 0) c.maxWidth else Constraints.Infinity))
-        if (i > 0 && x + p.width > c.maxWidth) break
-        shown += p
-        x += p.width
-    }
+    val fits = items.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } <= c.maxWidth
+    val shown = (if (fits) items else items.take(1)).map { it.measure(Constraints(maxWidth = c.maxWidth)) }
+    val x = shown.sumOf { it.width }
     layout(maxOf(x, c.minWidth), shown.maxOf { it.height }) {
         var at = 0
         for (p in shown) { p.placeRelative(at, 0); at += p.width }
@@ -374,18 +368,28 @@ private fun SensorRow(v: ChannelView, roomy: Boolean, now: LocalDateTime, detail
         Txt(main, T.s16, color, lines = 1)
         Txt(small, T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), C.Mut, lines = 1)
     }
-    Column {
-        Row(Modifier.fillMaxWidth().height(43.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (roomy) KindIcon(v, if (v.online && v.tone != Tone.GREY) colorOf(v.tone) else C.Mut, 18)
-            Txt(v.name, T.s16, modifier = Modifier.weight(1f).opens(v, details), lines = 1)
-            PartIcons(v, details)
-            BatteryIcon(v.battery)
-            if (old != null) two(old.state, seenText(old, now), C.Mut)
-            else if (power != null) two(powerText(power), v.state, C.Fg)
-            else if (v.online && measure.isNotEmpty()) Txt(measure, T.s16, lines = 1)
-            else Txt(v.state.ifEmpty { "--" }, T.s16, colorOf(v.tone), lines = 1)
+    // kolor dopiero wtedy, gdy czujnik cos wykryl: zalanie na czerwono, reszta na pomaranczowo
+    val active = v.online && v.event == Event.ON
+    val color = if (active) (if (v.func == 1000) C.Red else C.Orange) else null
+    val sensor = v.event != Event.NONE || !v.online
+    val shape = RoundedCornerShape(12.dp)
+    val state = v.state.ifEmpty { "--" }
+    val tint = color ?: if (!v.online || v.event == Event.OFF) C.Mut else colorOf(v.tone)
+    Row(
+        Modifier.fillMaxWidth().height(50.dp).background(if (!active) C.Tile else if (v.func == 1000) C.LitAlert else C.Lit, shape).frame(color, 12).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        KindIcon(v, tint)
+        Column(Modifier.weight(1f).opens(v, details)) {
+            Txt(v.name, T.s16, if (v.online) C.Fg else C.Mut, lines = 1)
+            if (!roomy && sensor && old == null) Txt(state, T.s16.copy(fontSize = 13.sp, lineHeight = 15.sp), color ?: C.Mut, lines = 1)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
+        PartIcons(v, details)
+        BatteryIcon(v.battery)
+        if (old != null) two(old.state, seenText(old, now), C.Mut)
+        else if (power != null) two(powerText(power), v.state, C.Fg)
+        else if (v.online && measure.isNotEmpty()) Txt(measure, T.s16, lines = 1)
+        else if (roomy || !sensor) Txt(state, T.s16, tint, lines = 1)
     }
 }
 
