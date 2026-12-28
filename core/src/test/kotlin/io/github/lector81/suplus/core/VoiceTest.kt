@@ -176,6 +176,8 @@ class VoiceTest {
 
     @Test
     fun offlineGlosem() {
+        assertTrue(VoiceParser.similarity("podjezdzie", "podjazd") > 0.9)
+        assertEquals(VoiceReply.Unknown("Nie znam kanału „światło w piwniczce”."), parser.parse("zapal światło w piwniczce"))
         assertEquals(VoiceReply.Unknown("Kanał „Ogród” jest offline."), parser.parse("zapal światło w ogrodzie"))
         assertTrue((parser.parse("zgaś wszystkie światła") as VoiceReply.Confirm).question.endsWith("? Offline: Ogród."))
         assertEquals(listOf("", "Offline: A.", "Offline: A, B i C.", "Offline: 4 kanały.", "Offline: 5 kanałów."), listOf("", "A", "ABC", "ABCD", "ABCDE").map { x -> offlineList(x.map { "$it" }) })

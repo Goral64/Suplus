@@ -39,6 +39,7 @@ class VoiceParser(
     private class Noun(val plural: Boolean, val fits: (ChannelView) -> Boolean)
 
     fun parse(text: String): VoiceReply {
+        heard = Regex("\\p{L}+").findAll(text.lowercase()).map { it.value }.associateBy { words(it).firstOrNull().orEmpty() }
         val words = words(text)
         if (words.isEmpty()) return VoiceReply.Unknown("Nic nie usłyszałem.")
         if ("nie" in words) return VoiceReply.Unknown("Polecenie z „nie” – nic nie wysłano.")
@@ -48,6 +49,11 @@ class VoiceParser(
         // "uruchom dobranoc": gdy nie ma takiego kanalu, moze to byc cala nazwa sceny albo grupy
         return if (reply is VoiceReply.Unknown) other(words) ?: reply else reply
     }
+
+    private var heard: Map<String, String> = emptyMap()
+
+    /** Slowa tak, jak je wypowiedziano, z polskimi znakami. */
+    private fun plain(list: List<String>) = list.joinToString(" ") { heard[it] ?: it }
 
     // ---- sceny i grupy ----
     /** Nazwy, w ktorych wystapily wszystkie slowa; whole = tylko nazwy wypowiedziane w calosci. */
@@ -81,7 +87,7 @@ class VoiceParser(
         val verb = before.firstNotNullOfOrNull { VERBS[it] } ?: if (scene) null else after.firstNotNullOfOrNull { VERBS[it] }
         val name = if (after.any { it !in VERBS || scene }) (if (scene || before.any { it in VERBS }) after else after.filter { it !in VERBS }) else before.filter { it !in VERBS }
         if (name.isEmpty()) return VoiceReply.Unknown(if (scene) "Powiedz też nazwę sceny." else "Powiedz też nazwę grupy.")
-        val text = name.joinToString(" ")
+        val text = plain(name)
         if (scene) return find(name, scenes, false, Scene::name).let { l ->
             if (l.isEmpty()) VoiceReply.Unknown("Nie znam sceny „$text”.") else choose(l, Scene::name) { scene(it, verb ?: Verb.ON) }
         }
@@ -154,7 +160,7 @@ class VoiceParser(
         var noun: Noun? = if (words.any { it in LIGHT_VERBS }) Noun(false) { it.kind == Kind.SWITCH } else null   // "zapal salon" to nie termostat
         for (p in parts) {
             val r = target(p, v, value, noun)
-            if (parts.size > 1 && r !is Found) return r.reply() as? VoiceReply.Unknown ?: VoiceReply.Unknown("Nie wiem, o co chodzi w „${p.joinToString(" ")}”. Powiedz jedno polecenie naraz.")
+            if (parts.size > 1 && r !is Found) return r.reply() as? VoiceReply.Unknown ?: VoiceReply.Unknown("Nie wiem, o co chodzi w „${plain(p)}”. Powiedz jedno polecenie naraz.")
             replies += r.reply()
             noun = p.firstNotNullOfOrNull { NOUNS[it] } ?: noun
         }
@@ -267,7 +273,7 @@ class VoiceParser(
             return Missing(
                 VoiceReply.Unknown(
                     if (other.isNotEmpty()) "${other.maxBy { it.coverage }.channel.name}: tego polecenia nie można tu wykonać."
-                    else "Nie znam kanału „${part.joinToString(" ")}”."
+                    else "Nie znam kanału „${plain(part)}”."
                 )
             )
         }
@@ -390,7 +396,7 @@ class VoiceParser(
         }
         val from = all.filter { if (temp) it.temp != null else if (hum) it.hum != null else true }
         val hits = match(name, name.firstNotNullOfOrNull { NOUNS[it] }, from)
-        if (hits.isEmpty()) return VoiceReply.Unknown("Nie znam odpowiedzi: „${words.joinToString(" ")}”.")
+        if (hits.isEmpty()) return VoiceReply.Unknown("Nie znam odpowiedzi: „${plain(words)}”.")
         val top = hits.maxOf { it.coverage }
         val list = (if (name.isEmpty()) hits else hits.filter { it.coverage == top }).map { it.channel }
         val lines = list.take(MAX_CHOICES).map { v ->
@@ -474,7 +480,7 @@ class VoiceParser(
 
         /** Rdzen slowa niezalezny od odmiany: "piętrze" i "piętro", "Tomka" i "Tomek". */
         private fun stem(w: String): String {
-            var s = w.replace("rz", "r")
+            var s = w.replace("rz", "r").replace(Regex("jezdzie$"), "jazd")       // "podjeździe" i "Podjazd"
             if (s.length >= 5 && s[s.length - 2] == 'e' && s.last() in "klcnrt") s = s.dropLast(2) + s.last()
             return s
         }
