@@ -333,7 +333,7 @@ class EkranyTest {
         val head = raw.map { if (it.id == 3) it.copy(value = it.value and 0xFFL.inv() or 17L) else it }
         show(set { copy(fineStep = true) }.copy(channels = viewsOf(head, emptySet())), Tab.CLIMATE)
         rule.onNodeWithText("Grzeje 15%").assertIsDisplayed()
-        rule.onAllNodesWithContentDescription("cieplej")[0].performClick()
+        rule.onAllNodesWithText("+")[0].performClick()
         rule.onNodeWithText("22,1°").assertIsDisplayed()
         shot("ekran-termostat-procent")
     }
