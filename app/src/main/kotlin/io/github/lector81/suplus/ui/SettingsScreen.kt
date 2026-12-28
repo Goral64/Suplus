@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -290,6 +291,10 @@ private fun DropList(shown: String, items: List<Pair<Int, String>>, chosen: Int,
     }
 }
 
+/** Biale kolko, takie jak na suwaku barwy swiatla. */
+@Composable
+private fun Knob() = Box(Modifier.size(26.dp).background(C.Fg, CircleShape))
+
 /** Suwak z dwoma uchwytami, co 5%. Miedzy progami zostaje co najmniej 10%. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -312,9 +317,13 @@ private fun ChargeRange(low: Int, high: Int, set: (Int, Int) -> Unit) {
                 else drag.start..(drag.start + 10)
             },
             modifier = Modifier.semantics { contentDescription = "progi ładowania" }, valueRange = 20f..95f, steps = 14, onValueChangeFinished = { set(five(drag.start), five(drag.endInclusive)) },
-            colors = SliderDefaults.colors(
-                thumbColor = C.Fg, activeTrackColor = C.Green, inactiveTrackColor = C.Btn, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
-            ),
+            startThumb = { Knob() }, endThumb = { Knob() },
+            track = {
+                SliderDefaults.Track(
+                    rangeSliderState = it, modifier = Modifier.height(8.dp), colors = SliderDefaults.colors(activeTrackColor = C.Blue, inactiveTrackColor = C.Btn),
+                    drawStopIndicator = null, drawTick = { _, _ -> }, thumbTrackGapSize = 0.dp, trackInsideCornerSize = 0.dp,
+                )
+            },
         )
     }
 }
