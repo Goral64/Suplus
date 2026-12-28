@@ -146,7 +146,7 @@ internal fun PartsBox(v: ChannelView, close: () -> Unit) = Shade(close) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (v.counter != null) {
                 val m = v.meter
-                Value("Stan licznika", v.counter)
+                Value("Stan licznika", v.counter.orEmpty())
                 m?.power?.let { Value("Moc", powerText(it)) }
                 val one = m?.phases?.singleOrNull()
                 if (one != null) {
