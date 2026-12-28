@@ -69,6 +69,10 @@ import io.github.lector81.suplus.VoiceState
 import io.github.lector81.suplus.Warning
 import io.github.lector81.suplus.core.Away
 import io.github.lector81.suplus.core.ChannelView
+import io.github.lector81.suplus.core.Ask
+import io.github.lector81.suplus.core.Kind
+import io.github.lector81.suplus.core.P
+import io.github.lector81.suplus.core.askOfGroup
 import io.github.lector81.suplus.core.Link
 import io.github.lector81.suplus.core.LinkStatus
 import io.github.lector81.suplus.core.Op
@@ -152,7 +156,10 @@ interface Actions {
 }
 
 /** Pytanie na srodku ekranu. */
-class Question(val title: String, val text: String, val yes: String = "Tak", val action: () -> Unit)
+class Question(
+    val title: String, val text: String, val yes: String = "Tak",           // puste yes = wybor tylko z [extra]
+    val extra: List<Pair<String, () -> Unit>> = emptyList(), val rows: List<Pair<String, String>> = emptyList(), val action: () -> Unit,
+)
 
 internal val DAYS = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 internal val MONTHS = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
@@ -168,12 +175,14 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
     var room by rememberSaveable { mutableStateOf(startRoom) }
     var lamp by remember { mutableStateOf<Int?>(null) }     // otwarte okno swiatla: ID kanalu
     var thermostat by remember { mutableStateOf<Int?>(null) }   // wybor trybu: ID termostatu
-    var details by remember { mutableStateOf<Int?>(null) }  // okno z przypisanymi kanalami: ID glownego
+    var details by remember { mutableStateOf<Pair<Int, Int>?>(null) }   // okno po przytrzymaniu: P.SUBJECT_* i ID
     var page by rememberSaveable { mutableStateOf(startPage) }   // strona, na ktorej otworzy sie Panel
     var bell by remember { mutableStateOf<Long?>(null) }      // otwarta lista powiadomien: do kiedy byly przeczytane
     val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
     var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
     var question by remember { mutableStateOf<Question?>(null) }
+    val asking = remember(actions, ui.channels, ui.groups, ui.scenes, ui.settings) { Asking(actions, ui) { question = it } }
+    val hold = { subject: Int, id: Int -> details = subject to id }
 
     // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
     BoxWithConstraints(Modifier.fillMaxSize().background(C.Bg)) {
@@ -216,8 +225,8 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                         Spacer(Modifier.height(18.dp))
                         key(tab, room, page) {
                             if (tab == Tab.PANEL) SettingsScreen(ui, actions, page, { picking = true }) { question = it }
-                            else if (tab == Tab.SCENES) ScenesPage(ui, actions)
-                            else if (tab == Tab.GROUPS) GroupsPage(ui, actions) { question = it }
+                            else if (tab == Tab.SCENES) ScenesPage(ui, asking, hold)
+                            else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
                                 val list = remember(ui.channels, ui.settings.favourites, hidden, ui.settings.order) {
@@ -225,13 +234,13 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                                     if (tab == Tab.ROOM) channelsIn(room, all, hidden) else channelsFor(tab, all, ui.settings.favourites, hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                                    val extra = tab == Tab.HOME && HomeExtras(ui, actions) { question = it }
+                                    val extra = tab == Tab.HOME && HomeExtras(ui, asking, hold)
                                     if (list.isEmpty() && extra) Unit
                                     else if (list.isEmpty()) Txt(
                                         if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...",
                                         T.s24, C.Mut, Modifier.padding(20.dp),
                                     )
-                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, actions, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME) { details = it })
+                                    else Sections(list, tab == Tab.HOME || tab == Tab.ROOM, width, TileEnv(ui.settings, ui.now, asking, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME) { hold(P.SUBJECT_CHANNEL, it) })
                                 }
                             }
                         }
@@ -244,15 +253,23 @@ fun PanelScreen(ui: UiState, actions: Actions, startTab: Tab = Tab.HOME, startPa
                 if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
-                    if (v != null && v.online) ModeBox(v, actions) { thermostat = null } else thermostat = null
+                    if (v != null && v.online) ModeBox(v, asking) { thermostat = null } else thermostat = null
                 }
-                details?.let { id ->
-                    val v = ui.channels.firstOrNull { it.id == id }
-                    if (v != null && (v.parts.isNotEmpty() || v.counter != null)) PartsBox(v) { details = null } else details = null
+                details?.let { (subject, id) ->
+                    val close = { details = null }
+                    val asks = ui.settings.asks
+                    val v = if (subject == P.SUBJECT_CHANNEL) ui.channels.firstOrNull { it.id == id } else null
+                    val g = if (subject == P.SUBJECT_GROUP) ui.groups.firstOrNull { it.id == id } else null
+                    val s = if (subject == P.SUBJECT_SCENE) ui.scenes.firstOrNull { it.id == id } else null
+                    val group = g?.let { askOfGroup(it.func) }
+                    if (v != null && (v.parts.isNotEmpty() || v.counter != null || v.kind != Kind.READONLY)) PartsBox(v, asks, asking, close)
+                    else if (g != null && group != null) AskBox(g.name.ifBlank { "Grupa $id" }, asks, subject, id, group, actions, close)
+                    else if (s != null) AskBox(s.name.ifBlank { "Scena $id" }, asks, subject, id, Ask.SCENE, actions, close)
+                    else close()
                 }
                 lamp?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }
-                    if (v?.light != null) LampBox(v, actions) { lamp = null } else lamp = null
+                    if (v?.light != null) LampBox(v, asking, { lamp = null; hold(P.SUBJECT_CHANNEL, id) }) { lamp = null } else lamp = null
                 }
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
@@ -394,11 +411,17 @@ private fun QuestionBox(q: Question, close: () -> Unit) = Shade(close) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Txt(q.title, T.s24)
-        Txt(q.text, T.s20, C.Mut)
+        for ((name, state) in q.rows.take(6)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Txt(name, T.s20, modifier = Modifier.weight(1f), lines = 1)
+            Txt(state, T.s20, if (state == "otwarta" || state == "uchylona") C.Orange else C.Mut, lines = 1)
+        }
+        if (q.text.isNotEmpty()) Txt(q.text, T.s20, C.Mut)
+        if (q.yes.isEmpty()) for ((name, run) in q.extra) Btn({ close(); run() }, Modifier.fillMaxWidth().height(56.dp), name)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Btn(close, Modifier.weight(1f).height(64.dp), "Anuluj", style = T.s24)
-            Btn({ close(); q.action() }, Modifier.weight(1f).height(64.dp), q.yes, style = T.s24, bg = C.Acc, fg = C.OnAcc)
+            if (q.yes.isNotEmpty()) Btn({ close(); q.action() }, Modifier.weight(1f).height(64.dp), q.yes, style = T.s24, bg = C.Acc, fg = C.OnAcc)
         }
+        if (q.yes.isNotEmpty()) for ((name, run) in q.extra) Btn({ close(); run() }, Modifier.fillMaxWidth().height(48.dp), name, style = T.s16, bg = C.Card, fg = C.Mut)
     }
 }
 
