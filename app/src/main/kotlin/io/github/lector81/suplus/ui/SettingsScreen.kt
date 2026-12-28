@@ -243,9 +243,12 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
         }
         Txt("Czas bez dotykania, z każdej zakładki oprócz Panel.", T.s16, C.Mut)
         Switch("Pełny ekran", s.fullscreen, "Ukrywa paski Androida. Wysuniesz je, przeciągając od krawędzi.") { v -> actions.change { it.copy(fullscreen = v) } }
-        Switch("Uruchamiaj po włączeniu tabletu", s.autostart, if (s.autostart && !ui.canAutostart) "Android wymaga jeszcze zgody na wyświetlanie nad innymi aplikacjami." else "") { v ->
-            actions.change { it.copy(autostart = v) }
-            if (v && !ui.canAutostart) actions.allowAutostart()
+        val ask = if (ui.canAutostart) "" else "Wymaga zgody Androida: Wyświetlanie nad innymi aplikacjami."
+        Switch("Uruchamiaj po włączeniu tabletu", s.autostart && ui.canAutostart, ask) { v ->
+            if (v) actions.withOverlay { it.copy(autostart = true, reopen = true) } else actions.change { it.copy(autostart = false) }
+        }
+        Switch("Wracaj na ekran po aktualizacji", s.reopen && ui.canAutostart, ask) { v ->
+            if (v) actions.withOverlay { it.copy(reopen = true) } else actions.change { it.copy(reopen = false) }
         }
     }
     if (ui.battery != null) ChargeCard(ui, actions)

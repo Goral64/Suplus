@@ -1,6 +1,8 @@
 package io.github.lector81.suplus
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -163,7 +165,7 @@ class EkranyTest {
         override fun testSpeech() { sent += "mow" }
         override fun speechSettings() { sent += "ustawienia mowy" }
         override fun findCity(name: String) { sent += "miasto $name" }
-        override fun allowAutostart() = Unit
+        override fun withOverlay(f: (Settings) -> Settings) { sent += "zgoda"; change(f) }
         override fun listen() { sent += "listen" }
         override fun enableWakeWord() { sent += "wake" }
         override fun enableCamera() { sent += "kamera" }
@@ -578,6 +580,31 @@ class EkranyTest {
     @Test fun panel() { show(tab = Tab.PANEL); shot("panel-stan") }
     @Test fun panelRolety() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Okno z roletą").performScrollTo().assertIsDisplayed(); shot("panel-rolety") }
     @Test fun panelEkran() { show(tab = Tab.PANEL, page = Page.DISPLAY); shot("panel-ekran") }
+
+    /** Bez zgody Androida oba przelaczniki sa wylaczone, a dotkniecie o nia prosi. */
+    @Test
+    fun otwieranieZaZgoda() {
+        var ui by mutableStateOf(set { copy(autostart = true, reopen = false) })
+        rule.setContent { PanelScreen(ui, actions, Tab.PANEL, Page.DISPLAY) }
+        val start = rule.onNodeWithContentDescription("Uruchamiaj po włączeniu tabletu")
+        val back = rule.onNodeWithContentDescription("Wracaj na ekran po aktualizacji")
+        rule.onNodeWithText("Wracaj na ekran po aktualizacji").performScrollTo()
+        shot("panel-powrot")
+        start.assertIsOff()
+        back.assertIsOff().performClick()
+        assertEquals(listOf("zgoda"), sent)
+        assertEquals(false to true, changed?.run { autostart to reopen })
+        start.performClick()
+        assertEquals(true to true, changed?.run { autostart to reopen })         // start po wlaczeniu to takze powrot
+        ui = ui.copy(canAutostart = true)
+        start.assertIsOn()
+        back.assertIsOff()
+        ui = ui.copy(settings = ui.settings.copy(reopen = true))
+        back.assertIsOn().performClick()
+        assertEquals(listOf("zgoda", "zgoda"), sent)
+        assertEquals(false, changed?.reopen)
+    }
+
     @Test fun panelKanaly() { show(tab = Tab.PANEL, page = Page.CHANNELS); shot("panel-kanaly") }
     @Test fun panelOstrzezenia() { show(state.copy(settings = state.settings.copy(warnQuiet = true)), Tab.PANEL, Page.WARNING); shot("panel-ostrzezenia") }
     @Test fun start() { show(state.copy(settings = Settings(), link = LinkStatus(Link.NO_CONFIG), channels = emptyList())); shot("pierwsze-uruchomienie") }

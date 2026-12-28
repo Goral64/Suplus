@@ -6,6 +6,7 @@
 - **Panel → Potwierdzenia:** wybierasz, o co panel pyta przed wykonaniem, osobno dla dotyku i głosu, dla każdego rodzaju kanałów, grup i scen.
 - **Wyjątki dla pojedynczych kafelków:** przytrzymaj kafelek lub jego nazwę i wybierz „Zawsze pytaj” albo „Nie pytaj”, np. dla gniazdka od pieca.
 - **„Co jest otwarte”** obejmuje też okna przypisane do termostatów i rolet.
+- **Powrót na ekran po aktualizacji:** osobny przełącznik w Panel → Ekran i dźwięk. Pokazuje, że potrzebna jest zgoda Androida „Wyświetlanie nad innymi aplikacjami”, i otwiera właściwe ustawienia. Autor: [Goral64](https://github.com/Goral64), dziękujemy!
 - Powiadomienia czytane na głos mają poprawną odmianę: „Dwa nowe powiadomienia”.
 - Zamykanie i otwieranie zaworów dotykiem też pyta. Możesz to wyłączyć w Potwierdzeniach.
 
