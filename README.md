@@ -59,7 +59,7 @@ Powiadomienia tworzy sam Suplus i tylko wtedy, gdy jest na ekranie. Powiadomieni
 
 - Polecenia po polsku: po dotknięciu mikrofonu albo na komendę **„OK Supla”** (funkcja eksperymentalna).
 - Przykłady: „zapal światło w salonie”, „zamknij wszystkie rolety”, „ustaw 21 stopni w sypialni”, „co jest otwarte”.
-- Bramy, drzwi i zawory zawsze pytają o potwierdzenie na ekranie.
+- Bramy, drzwi, zawory i sceny domyślnie pytają o potwierdzenie. Zmienisz to w Panel → Potwierdzenia, a wyjątek ustawisz na każdym kafelku.
 - Sceny i grupy też działają głosem: „uruchom scenę dobranoc”, „włącz grupę ogród”.
 - Panel może odpowiadać głosem, jeśli tablet ma polski głos, zwykle z usług Google.
 

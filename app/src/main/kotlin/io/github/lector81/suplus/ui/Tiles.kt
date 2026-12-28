@@ -174,7 +174,7 @@ private fun GateTile(v: ChannelView, roomy: Boolean, env: TileEnv) {
     Column(
         Modifier.fillMaxWidth().ring(shape).clip(shape).background(C.Tile).frame(if (v.gate == Gate.OPEN || v.gate == Gate.PARTIAL) colorOf(v.tone) else null, 16)
             .combinedClickable(role = Role.Button, onLongClickLabel = "ustawienia: ${v.name}", onLongClick = { env.details(v.id) }) { env.actions.send(op, v.id) }
-            .heightIn(min = 92.dp).padding(14.dp),
+            .heightIn(min = 102.dp).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
