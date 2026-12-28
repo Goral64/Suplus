@@ -139,9 +139,10 @@ class EkranyTest {
     private val at = LocalDateTime.of(2026, 12, 21, 14, 32).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val views = viewsOf(raw, emptySet(), mapOf(22 to Reading(8.5.toRawBits(), at)))
     private val sent = ArrayList<String>()
+    private var changed: Settings? = null
     private val actions = object : Actions {
         override fun send(op: Op, id: Int, param: Int) { sent += "$op $id $param" }
-        override fun change(f: (Settings) -> Settings) = Unit
+        override fun change(f: (Settings) -> Settings) { changed = f(Settings(chargeSocket = 19)) }
         override fun connect(email: String, server: String, password: String) = Unit
         override fun acceptCertificate() = Unit
         override fun erase() = Unit
@@ -326,10 +327,27 @@ class EkranyTest {
         val ui = set { copy(chargeSocket = 19) }.copy(battery = TabletBattery(63, true, "Ładowanie do 80%."))
         show(ui, Tab.PANEL, Page.DISPLAY)
         rule.onNodeWithText("Gniazdko z ładowarką tabletu").performScrollTo()
-        rule.onNodeWithText("Gniazdko TV").assertDoesNotExist()                     // nie umie wylaczyc sie na czas
-        rule.onNodeWithText("Zakończ ładowanie przy").performScrollTo()
         rule.onNodeWithText("co 0,1°").performScrollTo()
+        rule.onNodeWithText("Włącz przy 40%").assertIsDisplayed()
+        rule.onNodeWithText("Wyłącz przy 80%").assertIsDisplayed()
         shot("panel-ochrona-baterii")
+        rule.onNodeWithText("Gniazdko biurko").performClick()
+        rule.onNodeWithText("Wyłączona").assertIsDisplayed()
+        rule.onNodeWithText("Gniazdko TV").assertDoesNotExist()                     // nie umie wylaczyc sie na czas
+        shot("panel-ochrona-lista")
+        rule.onNodeWithText("Wyłączona").performClick()
+        assertEquals(0, changed?.chargeSocket)
+        rule.onNodeWithText("Wyłączona").assertDoesNotExist()
+    }
+
+    @Test
+    fun suwakLadowania() {
+        show(set { copy(chargeSocket = 19) }.copy(battery = TabletBattery(63, true)), Tab.PANEL, Page.DISPLAY)
+        rule.onNodeWithText("co 0,1°").performScrollTo()
+        // lewy uchwyt pchany za prawy zatrzymuje sie 10% przed nim
+        rule.onNodeWithContentDescription("progi ładowania").performTouchInput { swipe(Offset(width * 20f / 75, centerY), Offset(width * 0.98f, centerY), 400) }
+        rule.waitForIdle()
+        assertEquals(70 to 80, changed?.let { it.chargeLow to it.chargeHigh })
     }
     @Test fun bezBaterii() { show(tab = Tab.PANEL, page = Page.DISPLAY); rule.onNodeWithText("Gniazdko z ładowarką tabletu").assertDoesNotExist() }
 

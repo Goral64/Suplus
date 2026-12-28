@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,16 @@ private fun partColor(p: Part): Color = when {
     else -> C.Orange
 }
 
+/** Pomaranczowy wykrzyknik w rogu ikony: brak lacznosci. Obwodka w kolorze kafelka oddziela go od ikony. */
+internal fun DrawScope.drawOffline() {
+    val u = 1.dp.toPx()
+    val x = size.width - 2 * u
+    val h = size.height
+    drawLine(C.Tile, Offset(x, h - 13 * u), Offset(x, h - u), 7 * u, StrokeCap.Round)
+    drawLine(C.Orange, Offset(x, h - 13 * u), Offset(x, h - 6 * u), 3 * u, StrokeCap.Round)
+    drawCircle(C.Orange, 1.8f * u, Offset(x, h - 1.5f * u))
+}
+
 /** Ikona przypisanego kanalu. Zostaje takze w spoczynku, a bez lacznosci ma wykrzyknik. */
 @Composable
 internal fun PartIcon(p: Part, size: Int = 20) {
@@ -61,15 +72,7 @@ internal fun PartIcon(p: Part, size: Int = 20) {
     Box(
         Modifier.size((size + 2).dp).semantics { contentDescription = "${p.name}: ${p.state.lowercase()}" }.drawWithContent {
             drawContent()
-            if (!p.online) {
-                val u = 1.dp.toPx()
-                val x = this.size.width - 2 * u
-                val h = this.size.height
-                // obwodka w kolorze kafelka oddziela wykrzyknik od ikony
-                drawLine(C.Tile, Offset(x, h - 13 * u), Offset(x, h - u), 7 * u, StrokeCap.Round)
-                drawLine(C.Orange, Offset(x, h - 13 * u), Offset(x, h - 6 * u), 3 * u, StrokeCap.Round)
-                drawCircle(C.Orange, 1.8f * u, Offset(x, h - 1.5f * u))
-            }
+            if (!p.online) drawOffline()
         },
         contentAlignment = Alignment.Center,
     ) { Icon(Icons.of(p.func), null, Modifier.height(size.dp).widthIn(max = (size + 2).dp), tint = color) }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
@@ -156,7 +157,7 @@ internal fun TileBox(frame: Color? = null, content: @Composable () -> Unit) =
 private fun Modifier.frame(color: Color?, radius: Int) = if (color == null) this else border(2.dp, color, RoundedCornerShape(radius.dp))
 
 @Composable
-private fun KindIcon(v: ChannelView, color: Color, size: Int = 20) = Box(Modifier.size((size + 2).dp), contentAlignment = Alignment.Center) {
+private fun KindIcon(v: ChannelView, color: Color, size: Int = 20) = Box(Modifier.size((size + 2).dp).drawWithContent { drawContent(); if (!v.online) drawOffline() }, contentAlignment = Alignment.Center) {
     Icon(Icons.of(v.func), null, Modifier.height(size.dp).widthIn(max = (size + 2).dp), tint = color)
 }
 

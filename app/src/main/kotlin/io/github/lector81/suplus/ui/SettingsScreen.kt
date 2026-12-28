@@ -33,6 +33,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -261,6 +270,55 @@ private fun DisplayPage(ui: UiState, actions: Actions, onPick: () -> Unit) {
     }
 }
 
+/** Lista rozwijana: w spoczynku widac tylko wybrana pozycje. */
+@Composable
+private fun DropList(shown: String, items: List<Pair<Int, String>>, chosen: Int, pick: (Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    @Composable fun row(text: String, on: Boolean, label: String, icon: ImageVector?, click: () -> Unit) = Row(
+        Modifier.fillMaxWidth().ring(shape).clip(shape).clickable(onClickLabel = label, onClick = click).height(52.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(text, T.s20, if (on) C.Green else C.Fg, Modifier.weight(1f), lines = 1)
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = C.Mut)
+    }
+    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().background(C.Btn, shape)) {
+        row(shown, false, if (open) "zwiń listę" else "rozwiń listę", if (open) Icons.Up else Icons.Down) { open = !open }
+        if (open) Column(Modifier.fillMaxWidth().heightIn(max = 312.dp).verticalScroll(rememberScrollState())) {
+            for ((id, text) in items) row(text, id == chosen, "wybierz", null) { open = false; pick(id) }
+        }
+    }
+}
+
+/** Suwak z dwoma uchwytami, co 5%. Miedzy progami zostaje co najmniej 10%. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChargeRange(low: Int, high: Int, set: (Int, Int) -> Unit) {
+    var drag by remember(low, high) { mutableStateOf(low.toFloat()..high.toFloat()) }
+    fun five(v: Float) = (v / 5).roundToInt() * 5
+    val from = five(drag.start)
+    val to = five(drag.endInclusive)
+    Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Txt("Włącz przy $from%", T.s20, modifier = Modifier.weight(1f), lines = 1)
+            Txt("Wyłącz przy $to%", T.s20, lines = 1)
+        }
+        RangeSlider(
+            drag,
+            onValueChange = { r ->
+                // przy zderzeniu zostaje ten uchwyt, ktorego palec nie rusza
+                drag = if (r.endInclusive - r.start >= 10) r
+                else if (r.start != drag.start) (drag.endInclusive - 10)..drag.endInclusive
+                else drag.start..(drag.start + 10)
+            },
+            modifier = Modifier.semantics { contentDescription = "progi ładowania" }, valueRange = 20f..95f, steps = 14, onValueChangeFinished = { set(five(drag.start), five(drag.endInclusive)) },
+            colors = SliderDefaults.colors(
+                thumbColor = C.Fg, activeTrackColor = C.Green, inactiveTrackColor = C.Btn, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+            ),
+        )
+    }
+}
+
 /** Tylko gniazdka, ktore umieja wylaczyc sie na czas: dzieki temu prad wroci nawet wtedy, gdy panel przestanie dzialac. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -270,17 +328,13 @@ private fun ChargeCard(ui: UiState, actions: Actions) = Card("OCHRONA BATERII TA
     Txt("Gniazdko z ładowarką tabletu", T.s20)
     if (sockets.isEmpty() && s.chargeSocket == 0) Txt("Potrzebne jest gniazdko SUPLA, które umie wyłączyć się na czas. Na tym koncie takiego nie widać.", T.s16, C.Mut)
     else {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Option("Wyłączona", s.chargeSocket == 0) { actions.change { it.copy(chargeSocket = 0) } }
-            for (v in sockets) Option(v.name, s.chargeSocket == v.id) { actions.change { it.copy(chargeSocket = v.id) } }
-        }
+        val name = sockets.firstOrNull { it.id == s.chargeSocket }?.name
+        DropList(
+            if (s.chargeSocket == 0) "Wyłączona" else name ?: "Kanał ${s.chargeSocket} (niewidoczny)",
+            listOf(0 to "Wyłączona") + sockets.map { it.id to it.name }, s.chargeSocket,
+        ) { id -> actions.change { it.copy(chargeSocket = id) } }
         if (s.chargeSocket != 0) {
-            Stepper("Włącz ładowanie przy", "${s.chargeLow}%",
-                less = { actions.change { it.copy(chargeLow = (it.chargeLow - 5).coerceAtLeast(20)) } },
-                more = { actions.change { it.copy(chargeLow = (it.chargeLow + 5).coerceAtMost(it.chargeHigh - 10)) } })
-            Stepper("Zakończ ładowanie przy", "${s.chargeHigh}%",
-                less = { actions.change { it.copy(chargeHigh = (it.chargeHigh - 5).coerceAtLeast(it.chargeLow + 10)) } },
-                more = { actions.change { it.copy(chargeHigh = (it.chargeHigh + 5).coerceAtMost(95)) } })
+            ChargeRange(s.chargeLow, s.chargeHigh) { low, high -> actions.change { it.copy(chargeLow = low, chargeHigh = high) } }
             ui.battery?.let { Txt("Teraz: ${it.level}%. ${it.guard}", T.s16, C.Mut) }
             Txt("Suplus wyłącza gniazdko najwyżej na godzinę i odnawia to, gdy jest na ekranie. Bez niego gniazdko włączy się samo.", T.s16, C.Mut)
             Txt("Ustaw w gniazdku włączanie po zaniku prądu i nie podłączaj do niego niczego poza ładowarką.", T.s16, C.Orange)
